@@ -1,0 +1,11 @@
+.idea/
+.venv/
+__pycache__/
+*.py[cod]
+.env
+.runs/
+.demo/
+*.sqlite3*
+*.egg-info/
+build/
+dist/
