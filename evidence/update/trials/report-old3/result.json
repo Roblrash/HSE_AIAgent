@@ -1,0 +1,80 @@
+{
+  "case_id": "report",
+  "variant": "old",
+  "trial": 3,
+  "run_id": "ad7c3121e86444d1a7bbb3cbb4904d0c",
+  "session_id": "ad6d6e0213d649aea74e7591cde4762b",
+  "status": "completed",
+  "outcome_pass": true,
+  "routing_pass_or_na": false,
+  "tools_pass": true,
+  "policy_pass": true,
+  "input_tokens": {
+    "total": 3810,
+    "reported": 3,
+    "availability": "complete"
+  },
+  "output_tokens": {
+    "total": 117,
+    "reported": 3,
+    "availability": "complete"
+  },
+  "skill_activations": [],
+  "mcp_calls": {
+    "qa/list_checks": 1
+  },
+  "error": null,
+  "statistics": {
+    "usage": {
+      "requests": 3,
+      "input_tokens": {
+        "total": 3810,
+        "reported": 3,
+        "availability": "complete"
+      },
+      "output_tokens": {
+        "total": 117,
+        "reported": 3,
+        "availability": "complete"
+      },
+      "cached_input_tokens": {
+        "total": 2891,
+        "reported": 3,
+        "availability": "complete"
+      }
+    },
+    "doctor_model_requests": 0,
+    "skills": {},
+    "tools": {
+      "mcp_qa_list_checks": 1,
+      "write_file": 1
+    },
+    "mcp": {
+      "qa/list_checks": 1
+    },
+    "unique_skills": 0,
+    "unique_tools": 2,
+    "runs": {
+      "ad7c3121e86444d1a7bbb3cbb4904d0c": {
+        "requests": 3,
+        "input_tokens": {
+          "total": 3810,
+          "reported": 3,
+          "availability": "complete"
+        },
+        "output_tokens": {
+          "total": 117,
+          "reported": 3,
+          "availability": "complete"
+        },
+        "cached_input_tokens": {
+          "total": 2891,
+          "reported": 3,
+          "availability": "complete"
+        }
+      }
+    }
+  },
+  "final": "В реестре QA найдены проверки со статусом \"failed\" с ID: \"QA-11\" и \"QA-13\".  \nРезультат сохранён в файле `failed-checks.json` в рабочей папке.",
+  "events": "trials/report-old3/events.jsonl"
+}

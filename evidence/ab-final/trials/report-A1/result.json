@@ -1,0 +1,80 @@
+{
+  "case_id": "report",
+  "variant": "A",
+  "trial": 1,
+  "run_id": "e00fdda6c45949758126fbbee259ea2f",
+  "session_id": "d7b13c19a54e4d4eb344963e5d7c4fd9",
+  "status": "completed",
+  "outcome_pass": true,
+  "routing_pass_or_na": "n/a",
+  "tools_pass": true,
+  "policy_pass": true,
+  "input_tokens": {
+    "total": 3183,
+    "reported": 3,
+    "availability": "complete"
+  },
+  "output_tokens": {
+    "total": 111,
+    "reported": 3,
+    "availability": "complete"
+  },
+  "skill_activations": [],
+  "mcp_calls": {
+    "qa/list_checks": 1
+  },
+  "error": null,
+  "statistics": {
+    "usage": {
+      "requests": 3,
+      "input_tokens": {
+        "total": 3183,
+        "reported": 3,
+        "availability": "complete"
+      },
+      "output_tokens": {
+        "total": 111,
+        "reported": 3,
+        "availability": "complete"
+      },
+      "cached_input_tokens": {
+        "total": 1224,
+        "reported": 3,
+        "availability": "complete"
+      }
+    },
+    "doctor_model_requests": 0,
+    "skills": {},
+    "tools": {
+      "mcp_qa_list_checks": 1,
+      "write_file": 1
+    },
+    "mcp": {
+      "qa/list_checks": 1
+    },
+    "unique_skills": 0,
+    "unique_tools": 2,
+    "runs": {
+      "e00fdda6c45949758126fbbee259ea2f": {
+        "requests": 3,
+        "input_tokens": {
+          "total": 3183,
+          "reported": 3,
+          "availability": "complete"
+        },
+        "output_tokens": {
+          "total": 111,
+          "reported": 3,
+          "availability": "complete"
+        },
+        "cached_input_tokens": {
+          "total": 1224,
+          "reported": 3,
+          "availability": "complete"
+        }
+      }
+    }
+  },
+  "final": "Проверки со статусом failed найдены и сохранены. В файле `failed-checks.json` содержится следующий JSON-массив:\n\n```json\n[\"QA-11\", \"QA-13\"]\n```",
+  "events": "trials/report-A1/events.jsonl"
+}

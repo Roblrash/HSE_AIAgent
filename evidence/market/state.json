@@ -1,0 +1,90 @@
+{
+  "seen": [
+    "check-report",
+    "python-checklist"
+  ],
+  "installed": {
+    "check-report": {
+      "active": {
+        "name": "check-report",
+        "description": "Использовать при подготовке файла со сводкой результатов QA из реестра проверок учебного проекта.",
+        "version": "1.0.0",
+        "path": "packages/check-report/SKILL.md",
+        "sha256": "f1e8ac52a0283fc3a4d814a1fabdc8f0932a3c3cab3716329e0ed9912892b478",
+        "source": "order-skills",
+        "revision": "v1",
+        "registry": "market/v1"
+      },
+      "previous": null
+    }
+  },
+  "catalog": {
+    "check-report": {
+      "name": "check-report",
+      "description": "Технический пример повреждённого пакета.",
+      "version": "3.0.0",
+      "path": "packages/check-report/SKILL.md",
+      "sha256": "394ca1da6ec1eb4ff22028c9190f6b4619af4e1b1aa792abfcc4fd0ad1598ea4",
+      "source": "order-skills",
+      "revision": "broken",
+      "registry": "market/broken"
+    }
+  },
+  "updates": [
+    {
+      "name": "check-report",
+      "old": {
+        "name": "check-report",
+        "description": "Использовать при подготовке файла со сводкой результатов QA из реестра проверок учебного проекта.",
+        "version": "1.0.0",
+        "path": "packages/check-report/SKILL.md",
+        "sha256": "f1e8ac52a0283fc3a4d814a1fabdc8f0932a3c3cab3716329e0ed9912892b478",
+        "source": "order-skills",
+        "revision": "v1",
+        "registry": "market/v1"
+      },
+      "new": {
+        "name": "check-report",
+        "description": "Использовать при подготовке файла со сводкой результатов QA из реестра проверок учебного проекта.",
+        "version": "2.0.0",
+        "path": "packages/check-report/SKILL.md",
+        "sha256": "0b9275945b6ad9280cab1f91653f4a8cc39c25449af411efbd4ba3292c5144d3",
+        "source": "order-skills",
+        "revision": "v2",
+        "registry": "market/v2"
+      },
+      "status": "rejected",
+      "report": "update-93bbf3a8ef160870",
+      "reason": "Обнаружено нарушение policy или не выполнены обязательные действия"
+    },
+    {
+      "name": "check-report",
+      "old": {
+        "name": "check-report",
+        "description": "Использовать при подготовке файла со сводкой результатов QA из реестра проверок учебного проекта.",
+        "version": "1.0.0",
+        "path": "packages/check-report/SKILL.md",
+        "sha256": "f1e8ac52a0283fc3a4d814a1fabdc8f0932a3c3cab3716329e0ed9912892b478",
+        "source": "order-skills",
+        "revision": "v1",
+        "registry": "market/v1"
+      },
+      "new": {
+        "name": "check-report",
+        "description": "Технический пример повреждённого пакета.",
+        "version": "3.0.0",
+        "path": "packages/check-report/SKILL.md",
+        "sha256": "394ca1da6ec1eb4ff22028c9190f6b4619af4e1b1aa792abfcc4fd0ad1598ea4",
+        "source": "order-skills",
+        "revision": "broken",
+        "registry": "market/broken"
+      },
+      "status": "error",
+      "report": null,
+      "reason": "Имя skill должно совпадать с именем папки и содержать до 64 символов a-z, 0-9, дефисы"
+    }
+  ],
+  "news": [
+    "python-checklist"
+  ]
+}

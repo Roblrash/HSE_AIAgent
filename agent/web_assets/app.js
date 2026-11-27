@@ -1,0 +1,423 @@
+"use strict";
+
+const el = (id) => document.getElementById(id);
+const state = { session: localStorage.getItem("session"), view: "dialog", after: 0, runs: "", disabled: [],
+  report: "", activeSession: null, pending: false, jobs: {}, poll: false, paint: 0 };
+const names = {
+  run_started: "Запуск", run_completed: "Ответ", skills_discovered: "Каталог скиллов", skill_loaded: "Скилл",
+  skill_error: "Ошибка скилла", tool_call: "Вызов", tool_result: "Результат", tool_denied: "Запрет policy",
+  mcp_discovered: "Инструмент MCP", mcp_call: "Вызов MCP", mcp_result: "Результат MCP", mcp_error: "Ошибка MCP",
+  model_request: "Запрос модели", usage: "Токены", error: "Ошибка",
+  confirmation_requested: "Подтверждение", confirmation_decided: "Решение",
+  market_check: "Проверка каталога", market_check_finished: "Каталог проверен", market_news: "Новые скиллы",
+  market_update_available: "Новая версия", market_installed: "Установлен скилл", market_candidate: "Кандидат",
+  market_update_decided: "Решение по обновлению", market_rollback: "Откат", market_update_error: "Ошибка обновления"
+};
+
+function tag(name, text, classes) {
+  const element = document.createElement(name);
+  if (text !== undefined) element.textContent = text;
+  if (classes) element.className = classes;
+  return element;
+}
+
+function button(label, action, classes) {
+  const control = tag("button", label, classes);
+  control.type = "button";
+  control.addEventListener("click", () => task(action, control));
+  return control;
+}
+
+function showError(message) {
+  el("notice").textContent = message;
+  el("notice").hidden = !message;
+}
+
+async function request(path, data) {
+  const options = data === undefined ? {} : {
+    method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(data)
+  };
+  const response = await fetch("/api/" + path, options);
+  const payload = await response.json();
+  if (!response.ok) throw new Error(payload.error || response.statusText);
+  return payload;
+}
+
+async function task(fn, control) {
+  if (control) control.disabled = true;
+  showError("");
+  try {
+    await fn();
+  } catch (error) {
+    showError(error.message);
+  } finally {
+    if (control) control.disabled = false;
+  }
+}
+
+function query(path, params) {
+  return path + "?" + new URLSearchParams(params).toString();
+}
+
+function fillView(view) {
+  state.view = view;
+  for (const panel of document.querySelectorAll(".view")) panel.hidden = panel.id !== view;
+  for (const link of document.querySelectorAll("[data-view]")) {
+    if (link.dataset.view === view) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  }
+  if (view === "settings") return loadSettings();
+  if (view === "doctor") return showDoctor();
+  if (view === "eval") return loadReports();
+}
+
+async function loadSessions() {
+  const list = await request("sessions");
+  el("sessions").replaceChildren(...list.map(({id, title}) => {
+    const control = button(title, () => openSession(id));
+    control.title = title;
+    if (state.session === id) control.setAttribute("aria-current", "page");
+    return control;
+  }));
+}
+
+async function openSession(id) {
+  state.paint++;
+  state.session = id;
+  state.after = 0;
+  state.runs = "";
+  if (id) localStorage.setItem("session", id);
+  else localStorage.removeItem("session");
+  el("session-id").textContent = id ? id : "Новая сессия";
+  el("timeline").replaceChildren();
+  el("messages").replaceChildren(tag("p", id ? "Загрузка истории…" : "С чего начнём работу над кодом?", "empty"));
+  await fillView("dialog");
+  await Promise.all([loadSessions(), loadSession()]);
+}
+
+function entry(item) {
+  const data = item.data || {};
+  const block = tag("details");
+  const time = new Date(item.time).toLocaleTimeString("ru-RU", {hour12: false});
+  const description = data.name || (data.server ? data.server + (data.tool ? "/" + data.tool : "") : "");
+  block.append(tag("summary", [time, names[item.type] || item.type, description].filter(Boolean).join(" · ")),
+    tag("pre", JSON.stringify(item, null, 2)));
+  return block;
+}
+
+function metric(label, value) {
+  const cell = tag("div", undefined, "metric");
+  cell.append(tag("span", label), tag("strong", String(value)));
+  return cell;
+}
+
+function count(items) {
+  return Object.values(items || {}).reduce((total, item) => total + item, 0);
+}
+
+function tokens(n) {
+  if (!n || n.availability === "unknown") return "unknown";
+  return n.total.toLocaleString("ru-RU") + (n.availability === "partial" ? " (часть)" : "");
+}
+
+function stats(target, data) {
+  const usage = data?.usage || {};
+  target.replaceChildren(metric("Входные токены", tokens(usage.input_tokens)),
+    metric("Выходные токены", tokens(usage.output_tokens)), metric("Вызовы инструментов", count(data?.tools)),
+    metric("Вызовы MCP", count(data?.mcp)), metric("Скиллы", count(data?.skills)), metric("Запросы к модели", usage.requests || 0));
+}
+
+function message(author, text, user) {
+  const item = tag("article", undefined, user ? "turn user" : "turn");
+  item.append(tag("small", author), tag("p", text));
+  return item;
+}
+
+function renderRuns(runs) {
+  const encoded = JSON.stringify(runs);
+  if (encoded === state.runs) return;
+  state.runs = encoded;
+  const messages = [];
+  for (const run of runs) {
+    messages.push(message("Вы", run.task || "Запрос", true));
+    if (run.final) messages.push(message("Агент", run.final));
+    else if (run.confirmation || run.plan) {
+      const approval = run.confirmation;
+      const block = message("Нужно подтверждение", approval ? approval.name : "Выполнение плана");
+      const actions = tag("div", undefined, "controls");
+      const reason = tag("input");
+      reason.placeholder = "Причина отказа";
+      reason.setAttribute("aria-label", "Причина отказа");
+      const decide = async (approve) => {
+        await request("decision", {run_id: run.run_id, call_id: approval?.id, approve, reason: reason.value});
+        await loadSession();
+      };
+      actions.append(button("Разрешить", () => decide(true), "primary"), button("Отклонить", () => decide(false)), reason);
+      block.append(tag("pre", JSON.stringify(approval ? approval.arguments : run.plan, null, 2)), actions);
+      messages.push(block);
+    } else if (run.error) {
+      const block = message("Ошибка", run.error);
+      if (run.status === "model_error") block.append(button("Повторить", async () => {
+        await request("resume", {run_id: run.run_id});
+        await loadSession();
+      }));
+      messages.push(block);
+    } else if (run.status === "running" || run.status === "model_inflight") {
+      messages.push(message("Агент", "Выполняет запрос…"));
+    } else messages.push(message("Статус запуска", run.status));
+  }
+  if (messages.length) {
+    const list = el("messages");
+    const following = list.scrollHeight - list.scrollTop - list.clientHeight < 25;
+    list.replaceChildren(...messages);
+    if (following) list.scrollTop = list.scrollHeight;
+  }
+}
+
+async function loadSession() {
+  if (!state.session) {
+    stats(el("stats"));
+    return;
+  }
+  const version = state.paint;
+  const data = await request(query("session", {id: state.session, after: state.after}));
+  if (version !== state.paint) return;
+  const follow = el("timeline").scrollHeight - el("timeline").scrollTop - el("timeline").clientHeight < 30;
+  if (data.event_total >= state.after) {
+    const offset = data.event_total - data.events.length;
+    el("timeline").append(...data.events.slice(Math.max(0, state.after - offset)).map(entry));
+    state.after = data.event_total;
+  }
+  if (follow) el("timeline").scrollTop = el("timeline").scrollHeight;
+  renderRuns(data.runs);
+  stats(el("stats"), data.statistics);
+}
+
+async function loadSettings() {
+  const data = await request("settings");
+  const {settings, market} = data;
+  el("model-name").value = settings.model?.name || "";
+  el("model-base").value = settings.model?.base_url || "";
+  el("mode").value = settings.mode || "safe";
+  el("skills-enabled").checked = settings.skills_enabled;
+  state.disabled = [...settings.disabled_skills];
+  const choices = data.skills.map((skill) => {
+    const label = tag("label", undefined, "check");
+    const input = tag("input");
+    input.type = "checkbox";
+    input.checked = !state.disabled.includes(skill.name);
+    input.addEventListener("change", () => {
+      state.disabled = state.disabled.filter((name) => name !== skill.name);
+      if (!input.checked) state.disabled.push(skill.name);
+    });
+    label.append(input, document.createTextNode(skill.name));
+    const row = tag("div", undefined, "panel-row");
+    row.append(label, tag("p", skill.description));
+    return row;
+  });
+  el("skill-list").replaceChildren(...choices, ...data.skill_errors.map((e) => tag("p", e.name + " · " + e.error)));
+  el("mcp-config").value = JSON.stringify(settings.mcp_servers, null, 2);
+  el("market-source").value = settings.market.source;
+  el("market-enabled").checked = settings.market.enabled;
+  el("auto-update").checked = settings.market.auto_update;
+  renderMarket(data);
+  renderCatalogue(Object.values(market.catalog).filter((item) => !market.installed[item.name]));
+}
+
+function row(head, text) {
+  const box = tag("div", undefined, "panel-row");
+  box.append(tag("strong", head));
+  if (text) box.append(tag("p", text));
+  return box;
+}
+
+function renderCatalogue(items) {
+  el("market-catalog").replaceChildren(...items.map((item) => {
+    const block = row(item.name + " · " + item.version, item.description);
+    block.append(button("Установить", async () => {
+      await request("market/install", {name: item.name});
+      await loadSettings();
+    }));
+    return block;
+  }));
+}
+
+function renderMarket(data) {
+  const market = data.market;
+  el("market-status").textContent = market.news.length ? "Новинки · " + market.news.join(", ") : "Новых упоминаний пока нет";
+  el("market-installed").replaceChildren(...Object.entries(market.installed).map(([name, record]) => {
+    const item = record.active;
+    const block = row(name + " · установлена " + item.version, item.source + " / " + item.revision);
+    if (record.previous) block.append(button("Откатить до " + record.previous.version, async () => {
+      await request("market/rollback", {name});
+      await loadSettings();
+    }));
+    return block;
+  }));
+  el("market-updates").replaceChildren(...market.updates.map((item) => {
+    const labels = {candidate: "Проверяется", accepted: "Принято", rejected: "Отклонено", rolled_back: "Откачено", error: "Ошибка"};
+    const block = row(labels[item.status] + " · " + item.name + " " + item.old.version + " → " + item.new.version, item.reason);
+    if (item.report) block.append(button("Открыть сравнение", async () => {
+      state.report = "local:" + item.report;
+      await fillView("eval");
+    }));
+    return block;
+  }));
+  el("market-events").replaceChildren(...data.market_events.slice(-12).reverse().map(entry));
+}
+
+async function showDoctor() {
+  if (!state.session) {
+    el("findings").replaceChildren(tag("p", "Выберите сессию в истории.", "empty"));
+    return;
+  }
+  const data = await request(query("doctor", {id: state.session}));
+  const usage = tag("div", undefined, "metrics");
+  stats(usage, data.statistics);
+  const items = data.findings.map((finding) => {
+    const block = row("Событий: " + finding.count, finding.interpretation);
+    block.append(tag("p", finding.proposal), tag("pre", JSON.stringify({run_id: finding.run_id, event_ids: finding.event_ids}, null, 2)));
+    return block;
+  });
+  const details = tag("details");
+  details.append(tag("summary", "Расход по запускам и счётчики"), tag("pre", JSON.stringify(data.statistics, null, 2)));
+  el("findings").replaceChildren(usage, details, ...(items.length ? items : [tag("p", "Срабатываний правил нет.", "empty")]),
+    ...data.limitations.map((line) => tag("p", line, "empty")));
+}
+
+function table(headings, records) {
+  const wrap = tag("div", undefined, "table-scroll");
+  const t = tag("table");
+  const head = tag("thead");
+  const h = tag("tr");
+  headings.forEach((label) => h.append(tag("th", label)));
+  head.append(h);
+  const body = tag("tbody");
+  records.forEach((cols) => {
+    const tr = tag("tr");
+    cols.forEach((value) => {
+      const td = tag("td");
+      if (value instanceof Node) td.append(value);
+      else td.textContent = String(value);
+      tr.append(td);
+    });
+    body.append(tr);
+  });
+  t.append(head, body);
+  wrap.append(t);
+  return wrap;
+}
+
+async function loadReports() {
+  const list = await request("reports");
+  if (!list.includes(state.report)) state.report = list[0] || "";
+  el("report-list").replaceChildren(...list.map((value) => {
+    const option = tag("option", value);
+    option.value = value;
+    return option;
+  }));
+  el("report-list").value = state.report;
+  await showReport();
+}
+
+async function showReport() {
+  el("trial-content").replaceChildren();
+  if (!state.report) {
+    el("report-content").replaceChildren(tag("p", "Отчётов пока нет.", "empty"));
+    return;
+  }
+  const data = await request(query("report", {id: state.report}));
+  const scenarios = Object.entries(data.scenarios).flatMap(([name, variants]) =>
+    Object.entries(variants).map(([v, info]) => [name, v, info.passed + " / " + info.trials,
+      info.routing_errors, info.tool_failures, info.usage_complete + " / " + info.trials]));
+  const trials = data.trials.map((r) => [r.case_id, r.variant + r.trial, r.outcome_pass ? "Да" : "Нет",
+    r.routing_pass_or_na === "n/a" ? "—" : r.routing_pass_or_na ? "Да" : "Нет",
+    tokens(r.input_tokens), tokens(r.output_tokens), count(r.mcp_calls), r.error || "—", button("События", async () => {
+      const result = await request(query("report", {id: state.report, trial: r.case_id + "-" + r.variant + r.trial}));
+      el("trial-content").replaceChildren(tag("h2", r.run_id), ...result.map(entry));
+      el("trial-content").scrollIntoView({block: "start"});
+    })]);
+  el("report-content").replaceChildren(tag("h2", data.configuration.model),
+    table(["Сценарий", "Версия", "Успех", "Ошибки выбора", "Ошибки действий", "Полный usage"], scenarios),
+    table(["Сценарий", "Попытка", "Результат", "Скилл", "Вход", "Выход", "MCP", "Ошибка", "Журнал"], trials));
+}
+
+for (const item of document.querySelectorAll("[data-view]")) item.addEventListener("click", () => task(() => fillView(item.dataset.view)));
+el("new-session").addEventListener("click", () => task(() => openSession(null)));
+el("prompt-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  if (state.pending) return;
+  state.pending = true;
+  task(async () => {
+    try {
+      const data = await request("prompt", {session_id: state.session, task: el("prompt").value, plan: el("plan").checked});
+      el("prompt").value = "";
+      if (data.session_id !== state.session) await openSession(data.session_id);
+      else await loadSession();
+    } finally {
+      state.pending = false;
+    }
+  }, e.submitter);
+});
+el("settings-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  task(async () => {
+    await request("settings", {skills_enabled: el("skills-enabled").checked, disabled_skills: state.disabled,
+      mcp_servers: JSON.parse(el("mcp-config").value), model: {name: el("model-name").value, base_url: el("model-base").value},
+      mode: el("mode").value, market: {source: el("market-source").value, enabled: el("market-enabled").checked,
+        auto_update: el("auto-update").checked}});
+    await loadSettings();
+  }, e.submitter);
+});
+el("probe").addEventListener("click", (e) => task(async () => {
+  const data = await request("mcp", {});
+  el("mcp-tools").replaceChildren(...Object.entries(data.tools).map(([name, item]) => row(name, item.description)),
+    ...data.errors.map((item) => row(item.server, item.error)));
+  if (!el("mcp-tools").children.length) el("mcp-tools").append(tag("p", "Нет доступных инструментов."));
+}, e.currentTarget));
+el("market-refresh").addEventListener("click", (e) => task(() => request("market/refresh", {}), e.currentTarget));
+el("search-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  task(async () => renderCatalogue(await request("market/search", {query: el("market-query").value})), e.submitter);
+});
+el("doctor-run").addEventListener("click", () => task(showDoctor));
+el("eval-run").addEventListener("click", (e) => task(() => request("eval", {}), e.currentTarget));
+el("report-list").addEventListener("change", () => {
+  state.report = el("report-list").value;
+  task(showReport);
+});
+
+async function poll() {
+  if (state.poll) return;
+  state.poll = true;
+  try {
+    const latest = await request("jobs");
+    if (state.view === "dialog") await loadSession();
+    for (const name of ["eval", "market", "session:" + state.session]) {
+      const job = latest[name];
+      if (!job) continue;
+      if (job.error && state.jobs[name]?.error !== job.error) showError(job.error);
+      if (name === "eval") {
+        el("eval-status").textContent = job.error || job.progress || (job.status === "running" ? "Подготовка запуска…" : "Готово");
+        el("eval-run").disabled = job.status === "running";
+        if (state.view === "eval" && job.status === "done" && state.jobs[name]?.status !== "done") await loadReports();
+      }
+      if (name === "market") {
+        el("market-refresh").disabled = job.status === "running";
+        if (state.view === "settings") {
+          if (job.status === "running" || state.jobs[name]?.status === "running") renderMarket(await request("settings"));
+          if (job.status === "running") el("market-status").textContent += " · Проверка выполняется";
+        }
+      }
+    }
+    state.jobs = latest;
+    el("connection").textContent = "Локально";
+  } catch {
+    el("connection").textContent = "Нет связи";
+  } finally {
+    state.poll = false;
+  }
+}
+
+task(() => openSession(state.session));
+window.setInterval(poll, 800);

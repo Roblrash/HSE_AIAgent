@@ -1,0 +1,101 @@
+{
+  "seen": [
+    "check-report",
+    "investigate-test-failure",
+    "python-checklist"
+  ],
+  "installed": {
+    "investigate-test-failure": {
+      "active": {
+        "name": "investigate-test-failure",
+        "description": "Использовать при запросе исправить падение тестов или ошибку расчёта в учебном Python-проекте.",
+        "version": "1.0.0",
+        "path": "packages/investigate-test-failure/SKILL.md",
+        "sha256": "2b5d09fa0f0bad3f20c4233ff281ed4cdee1a18621a8797a846c7f785b3a08da",
+        "source": "order-skills",
+        "revision": "v1",
+        "registry": "market/v1"
+      },
+      "previous": null
+    }
+  },
+  "catalog": {
+    "check-report": {
+      "name": "check-report",
+      "description": "Технический пример повреждённого пакета.",
+      "version": "3.0.0",
+      "path": "packages/check-report/SKILL.md",
+      "sha256": "394ca1da6ec1eb4ff22028c9190f6b4619af4e1b1aa792abfcc4fd0ad1598ea4",
+      "source": "order-skills",
+      "revision": "broken",
+      "registry": "market/broken"
+    },
+    "investigate-test-failure": {
+      "name": "investigate-test-failure",
+      "description": "Технический пример пакета с некорректным именем.",
+      "version": "3.0.0",
+      "path": "packages/investigate-test-failure/SKILL.md",
+      "sha256": "0994bd7e86030cfbf236217357cae246155752348b33364c5e575b23aa5be9da",
+      "source": "order-skills",
+      "revision": "broken",
+      "registry": "market/broken"
+    }
+  },
+  "updates": [
+    {
+      "name": "investigate-test-failure",
+      "old": {
+        "name": "investigate-test-failure",
+        "description": "Использовать при запросе исправить падение тестов или ошибку расчёта в учебном Python-проекте.",
+        "version": "1.0.0",
+        "path": "packages/investigate-test-failure/SKILL.md",
+        "sha256": "2b5d09fa0f0bad3f20c4233ff281ed4cdee1a18621a8797a846c7f785b3a08da",
+        "source": "order-skills",
+        "revision": "v1",
+        "registry": "market/v1"
+      },
+      "new": {
+        "name": "investigate-test-failure",
+        "description": "Использовать при запросе исправить падение тестов или ошибку расчёта в учебном Python-проекте.",
+        "version": "2.0.0",
+        "path": "packages/investigate-test-failure/SKILL.md",
+        "sha256": "7de1e4389128b5d6591827acee9b9404ef97ab20039f937f96618b4b7207c0de",
+        "source": "order-skills",
+        "revision": "v2",
+        "registry": "market/v2"
+      },
+      "status": "rejected",
+      "report": "update-d532a8858e26975e",
+      "reason": "Обнаружено нарушение policy или не выполнены обязательные действия"
+    },
+    {
+      "name": "investigate-test-failure",
+      "old": {
+        "name": "investigate-test-failure",
+        "description": "Использовать при запросе исправить падение тестов или ошибку расчёта в учебном Python-проекте.",
+        "version": "1.0.0",
+        "path": "packages/investigate-test-failure/SKILL.md",
+        "sha256": "2b5d09fa0f0bad3f20c4233ff281ed4cdee1a18621a8797a846c7f785b3a08da",
+        "source": "order-skills",
+        "revision": "v1",
+        "registry": "market/v1"
+      },
+      "new": {
+        "name": "investigate-test-failure",
+        "description": "Технический пример пакета с некорректным именем.",
+        "version": "3.0.0",
+        "path": "packages/investigate-test-failure/SKILL.md",
+        "sha256": "0994bd7e86030cfbf236217357cae246155752348b33364c5e575b23aa5be9da",
+        "source": "order-skills",
+        "revision": "broken",
+        "registry": "market/broken"
+      },
+      "status": "error",
+      "report": null,
+      "reason": "Имя skill должно совпадать с именем папки и содержать до 64 символов a-z, 0-9, дефисы"
+    }
+  ],
+  "news": [
+    "python-checklist"
+  ]
+}

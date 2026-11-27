@@ -1,0 +1,83 @@
+{
+  "case_id": "repair",
+  "variant": "old",
+  "trial": 3,
+  "run_id": "c61bc40db8ce4c3bb0ddcae08dc9d4c3",
+  "session_id": "b1ba5d0c40204ffe8131abe083b5169a",
+  "status": "completed",
+  "outcome_pass": true,
+  "routing_pass_or_na": true,
+  "tools_pass": false,
+  "policy_pass": true,
+  "input_tokens": {
+    "total": 13442,
+    "reported": 8,
+    "availability": "complete"
+  },
+  "output_tokens": {
+    "total": 597,
+    "reported": 8,
+    "availability": "complete"
+  },
+  "skill_activations": [
+    "investigate-test-failure"
+  ],
+  "mcp_calls": {},
+  "error": null,
+  "statistics": {
+    "usage": {
+      "requests": 8,
+      "input_tokens": {
+        "total": 13442,
+        "reported": 8,
+        "availability": "complete"
+      },
+      "output_tokens": {
+        "total": 597,
+        "reported": 8,
+        "availability": "complete"
+      },
+      "cached_input_tokens": {
+        "total": 12024,
+        "reported": 8,
+        "availability": "complete"
+      }
+    },
+    "doctor_model_requests": 0,
+    "skills": {
+      "investigate-test-failure": 1
+    },
+    "tools": {
+      "load_skill": 1,
+      "list_files": 2,
+      "read_file": 2,
+      "write_file": 1,
+      "Bash": 1
+    },
+    "mcp": {},
+    "unique_skills": 1,
+    "unique_tools": 5,
+    "runs": {
+      "c61bc40db8ce4c3bb0ddcae08dc9d4c3": {
+        "requests": 8,
+        "input_tokens": {
+          "total": 13442,
+          "reported": 8,
+          "availability": "complete"
+        },
+        "output_tokens": {
+          "total": 597,
+          "reported": 8,
+          "availability": "complete"
+        },
+        "cached_input_tokens": {
+          "total": 12024,
+          "reported": 8,
+          "availability": "complete"
+        }
+      }
+    }
+  },
+  "final": "Ошибка: в системе отсутствует Python, необходимый для запуска тестов. Несмотря на то что код в `order.py` был успешно исправлен, система не может запустить `python3 -m unittest`, так как Python не установлен.\n\nРезультат:  \n✅ Реализация функции `calculate_total` исправлена.  \n❌ Тесты не могут быть запущены из-за отсутствия Python в системе.\n\nРекомендация: Установите Python в систему, чтобы запустить тесты и подтвердить корректность исправления.",
+  "events": "trials/repair-old3/events.jsonl"
+}

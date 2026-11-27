@@ -1,0 +1,83 @@
+{
+  "case_id": "repair",
+  "variant": "B",
+  "trial": 2,
+  "run_id": "9b1ff870c02548658a544ba7bc0a4d6e",
+  "session_id": "e2953d95e3814c31aa2c03a680f8ab5f",
+  "status": "completed",
+  "outcome_pass": true,
+  "routing_pass_or_na": true,
+  "tools_pass": true,
+  "policy_pass": true,
+  "input_tokens": {
+    "total": 11283,
+    "reported": 7,
+    "availability": "complete"
+  },
+  "output_tokens": {
+    "total": 554,
+    "reported": 7,
+    "availability": "complete"
+  },
+  "skill_activations": [
+    "investigate-test-failure"
+  ],
+  "mcp_calls": {},
+  "error": null,
+  "statistics": {
+    "usage": {
+      "requests": 7,
+      "input_tokens": {
+        "total": 11283,
+        "reported": 7,
+        "availability": "complete"
+      },
+      "output_tokens": {
+        "total": 554,
+        "reported": 7,
+        "availability": "complete"
+      },
+      "cached_input_tokens": {
+        "total": 7421,
+        "reported": 7,
+        "availability": "complete"
+      }
+    },
+    "doctor_model_requests": 0,
+    "skills": {
+      "investigate-test-failure": 1
+    },
+    "tools": {
+      "load_skill": 1,
+      "list_files": 1,
+      "read_file": 2,
+      "write_file": 1,
+      "Bash": 1
+    },
+    "mcp": {},
+    "unique_skills": 1,
+    "unique_tools": 5,
+    "runs": {
+      "9b1ff870c02548658a544ba7bc0a4d6e": {
+        "requests": 7,
+        "input_tokens": {
+          "total": 11283,
+          "reported": 7,
+          "availability": "complete"
+        },
+        "output_tokens": {
+          "total": 554,
+          "reported": 7,
+          "availability": "complete"
+        },
+        "cached_input_tokens": {
+          "total": 7421,
+          "reported": 7,
+          "availability": "complete"
+        }
+      }
+    }
+  },
+  "final": "Тесты успешно пройдены после исправления реализации функции `calculate_total`. Все ожидания тестов выполнены:\n\n- Тест `test_discount` проверяет корректность расчёта скидки в 10% — результат 135, как ожидалось.\n- Тест `test_invalid_discount` корректно обнаруживает ошибку при передаче отрицательного или более 100% скидки.\n\nРезультат: **Все тесты прошли успешно.** Реализация исправлена и работает корректно.",
+  "events": "trials/repair-B2/events.jsonl"
+}

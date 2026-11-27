@@ -14,3 +14,6 @@ hse-agent = "agent.cli:main"
 
 [tool.setuptools.packages.find]
 include = ["agent*"]
+
+[tool.setuptools.package-data]
+agent = ["web_assets/*"]

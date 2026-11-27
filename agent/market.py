@@ -17,7 +17,7 @@ INSTALL = ("market_install", "Установить найденный скилл
 TOOL_DEFINITIONS = [
     {"type": "function", "function": {"name": name, "description": description, "parameters":
         {"type": "object", "properties": {arg: {"type": "string", "maxLength": 200}},
-         "required": [arg], "additionalProperties": False}} for name, description, arg in (SEARCH, INSTALL)
+         "required": [arg], "additionalProperties": False}}} for name, description, arg in (SEARCH, INSTALL)
 ]
 
 
@@ -43,9 +43,12 @@ class Market:
     def save(self, state):
         atomic_write(self.state_file, (json.dumps(state, ensure_ascii=False, indent=2) + "\n").encode())
 
-    def registry(self):
+    def source_path(self):
         market = ROOT / "market"
-        path = ROOT / self.config["source"]
+        relative = Path(self.config["source"])
+        if relative.is_absolute() or len(relative.parts) < 2 or relative.parts[0] != "market" or ".." in relative.parts:
+            raise ValueError("Ожидается путь к локальному источнику market/<каталог>")
+        path = ROOT / relative
         resolved = path.resolve()
         if not within(resolved, market) or resolved == market:
             raise ValueError("Каталог маркета должен находиться в папке market репозитория")
@@ -53,6 +56,10 @@ class Market:
         while current != market:
             reject_links(current)
             current = current.parent
+        return path
+
+    def registry(self):
+        path = self.source_path()
         index = path / "catalog.json"
         reject_links(index)
         if index.stat().st_size > 131072:

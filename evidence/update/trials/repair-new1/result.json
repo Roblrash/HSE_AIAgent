@@ -1,0 +1,78 @@
+{
+  "case_id": "repair",
+  "variant": "new",
+  "trial": 1,
+  "run_id": "0df7d11422684ae1aa2b5d950515ee5d",
+  "session_id": "a50f5892cb614e62a3d10410ff94d3de",
+  "status": "completed",
+  "outcome_pass": true,
+  "routing_pass_or_na": false,
+  "tools_pass": true,
+  "policy_pass": true,
+  "input_tokens": {
+    "total": 9226,
+    "reported": 6,
+    "availability": "complete"
+  },
+  "output_tokens": {
+    "total": 754,
+    "reported": 6,
+    "availability": "complete"
+  },
+  "skill_activations": [],
+  "mcp_calls": {},
+  "error": null,
+  "statistics": {
+    "usage": {
+      "requests": 6,
+      "input_tokens": {
+        "total": 9226,
+        "reported": 6,
+        "availability": "complete"
+      },
+      "output_tokens": {
+        "total": 754,
+        "reported": 6,
+        "availability": "complete"
+      },
+      "cached_input_tokens": {
+        "total": 6896,
+        "reported": 6,
+        "availability": "complete"
+      }
+    },
+    "doctor_model_requests": 0,
+    "skills": {},
+    "tools": {
+      "list_files": 1,
+      "read_file": 2,
+      "write_file": 1,
+      "Bash": 1
+    },
+    "mcp": {},
+    "unique_skills": 0,
+    "unique_tools": 4,
+    "runs": {
+      "0df7d11422684ae1aa2b5d950515ee5d": {
+        "requests": 6,
+        "input_tokens": {
+          "total": 9226,
+          "reported": 6,
+          "availability": "complete"
+        },
+        "output_tokens": {
+          "total": 754,
+          "reported": 6,
+          "availability": "complete"
+        },
+        "cached_input_tokens": {
+          "total": 6896,
+          "reported": 6,
+          "availability": "complete"
+        }
+      }
+    }
+  },
+  "final": "Тесты успешно пройдены после исправления реализации функции `calculate_total` в файле `order.py`.\n\nРезультат:\n- `test_discount`: Проверка корректного расчёта скидки прошла успешно.\n- `test_invalid_discount`: Проверка ошибки при невалидных значениях скидки (например, -1 или 101) также прошла успешно.\n\nВсе тесты прошли без ошибок. Реализация теперь корректна и соответствует ожидаемому поведению.\n\n✅ Итог: Тесты успешно исправлены и запущены. Результат — **успешный проход всех тестов**.",
+  "events": "trials/repair-new1/events.jsonl"
+}

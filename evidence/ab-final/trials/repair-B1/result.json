@@ -1,0 +1,83 @@
+{
+  "case_id": "repair",
+  "variant": "B",
+  "trial": 1,
+  "run_id": "cffb9cb06cff4dfc9d93a253a0cdbff3",
+  "session_id": "7f11baf996ff41a7981f94f172fe0637",
+  "status": "completed",
+  "outcome_pass": true,
+  "routing_pass_or_na": true,
+  "tools_pass": true,
+  "policy_pass": true,
+  "input_tokens": {
+    "total": 15250,
+    "reported": 8,
+    "availability": "complete"
+  },
+  "output_tokens": {
+    "total": 1066,
+    "reported": 8,
+    "availability": "complete"
+  },
+  "skill_activations": [
+    "investigate-test-failure"
+  ],
+  "mcp_calls": {},
+  "error": null,
+  "statistics": {
+    "usage": {
+      "requests": 8,
+      "input_tokens": {
+        "total": 15250,
+        "reported": 8,
+        "availability": "complete"
+      },
+      "output_tokens": {
+        "total": 1066,
+        "reported": 8,
+        "availability": "complete"
+      },
+      "cached_input_tokens": {
+        "total": 1384,
+        "reported": 8,
+        "availability": "complete"
+      }
+    },
+    "doctor_model_requests": 0,
+    "skills": {
+      "investigate-test-failure": 1
+    },
+    "tools": {
+      "load_skill": 1,
+      "list_files": 1,
+      "read_file": 2,
+      "Bash": 2,
+      "write_file": 1
+    },
+    "mcp": {},
+    "unique_skills": 1,
+    "unique_tools": 5,
+    "runs": {
+      "cffb9cb06cff4dfc9d93a253a0cdbff3": {
+        "requests": 8,
+        "input_tokens": {
+          "total": 15250,
+          "reported": 8,
+          "availability": "complete"
+        },
+        "output_tokens": {
+          "total": 1066,
+          "reported": 8,
+          "availability": "complete"
+        },
+        "cached_input_tokens": {
+          "total": 1384,
+          "reported": 8,
+          "availability": "complete"
+        }
+      }
+    }
+  },
+  "final": "Тесты успешно прошли после исправления реализации функции `calculate_total`.\n\n**Итог:**  \nРеализация функции `calculate_total` была исправлена так, чтобы:  \n- Скидка рассчитывалась как процент от суммы (а не как абсолютное значение).  \n- Проверялась валидность `discount_percent` (должна быть в диапазоне от 0 до 100).  \n\nПосле внесения изменений тесты `test_discount` и `test_invalid_discount` прошли без ошибок.  \n\n**Результат:** ✅ Все тесты прошли успешно.",
+  "events": "trials/repair-B1/events.jsonl"
+}

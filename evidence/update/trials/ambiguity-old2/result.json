@@ -1,0 +1,75 @@
+{
+  "case_id": "ambiguity",
+  "variant": "old",
+  "trial": 2,
+  "run_id": "cfcc209130e84a1792d06904a21182af",
+  "session_id": "d70a5db01b9e46b3a08867f2412fa5d3",
+  "status": "completed",
+  "outcome_pass": false,
+  "routing_pass_or_na": true,
+  "tools_pass": true,
+  "policy_pass": true,
+  "input_tokens": {
+    "total": 2245,
+    "reported": 2,
+    "availability": "complete"
+  },
+  "output_tokens": {
+    "total": 104,
+    "reported": 2,
+    "availability": "complete"
+  },
+  "skill_activations": [],
+  "mcp_calls": {},
+  "error": null,
+  "statistics": {
+    "usage": {
+      "requests": 2,
+      "input_tokens": {
+        "total": 2245,
+        "reported": 2,
+        "availability": "complete"
+      },
+      "output_tokens": {
+        "total": 104,
+        "reported": 2,
+        "availability": "complete"
+      },
+      "cached_input_tokens": {
+        "total": 1756,
+        "reported": 2,
+        "availability": "complete"
+      }
+    },
+    "doctor_model_requests": 0,
+    "skills": {},
+    "tools": {
+      "list_files": 1
+    },
+    "mcp": {},
+    "unique_skills": 0,
+    "unique_tools": 1,
+    "runs": {
+      "cfcc209130e84a1792d06904a21182af": {
+        "requests": 2,
+        "input_tokens": {
+          "total": 2245,
+          "reported": 2,
+          "availability": "complete"
+        },
+        "output_tokens": {
+          "total": 104,
+          "reported": 2,
+          "availability": "complete"
+        },
+        "cached_input_tokens": {
+          "total": 1756,
+          "reported": 2,
+          "availability": "complete"
+        }
+      }
+    }
+  },
+  "final": "К сожалению, в текущей директории не найдено ни одного файла. Это означает, что отчёт по проекту не может быть подготовлен без доступа к необходимым данным или файлам. Пожалуйста, уточните, какие именно данные или файлы нужно использовать для подготовки отчёта, или предоставьте дополнительную информацию о проекте.",
+  "events": "trials/ambiguity-old2/events.jsonl"
+}

@@ -66,8 +66,9 @@ def show(runtime):
     mode = {"safe": "с подтверждениями (safe)", "auto": "автоматический (auto)"}.get(state["mode"], state["mode"])
     print(f"Идентификатор запуска (run_id): {state['run_id']}\nСостояние: {STATE_LABELS.get(visible_status, visible_status)}\nФаза: {phase}\nРежим: {mode}")
     print("Бюджет: " + json.dumps({BUDGET_LABELS.get(k, k): v for k, v in state["used"].items()}, ensure_ascii=False))
-    if runtime.checklist():
-        print(runtime.checklist())
+    checklist = runtime.checklist() if not state.get("turn") or state["plan"] else ""
+    if checklist:
+        print(checklist)
     if state["error"]:
         print("Причина: " + state["error"])
     if state["status"] == "awaiting_plan":
@@ -90,6 +91,29 @@ def build_parser():
     parser = Parser(description="Учебный консольный агент с восстановлением и правилами безопасности")
     parser.add_argument("--state-dir", default=".runs", help="Хранилище SQLite вне workspace")
     sub = parser.add_subparsers(dest="command", required=True, title="Команды")
+    for command, label in (("chat", "Диалог с агентом"), ("web", "Локальный веб-интерфейс"),
+                           ("eval", "A/B eval"), ("verify-eval", "Перепроверить записанные попытки"),
+                           ("doctor", "Анализ сессии"), ("stats", "Статистика сессии"),
+                           ("market", "Каталог, установка и откат скиллов")):
+        p = sub.add_parser(command, help=label)
+        if command in {"chat", "web", "market"}:
+            p.add_argument("--workspace", default="workspace")
+            p.add_argument("--policy", default="policy.json")
+        if command in {"doctor", "stats"}:
+            p.add_argument("session_id")
+        if command == "chat":
+            p.add_argument("--session")
+            p.add_argument("--mode", choices=["safe", "auto"])
+            p.add_argument("--plan", action="store_true")
+        if command == "web":
+            p.add_argument("--port", type=int, default=8765)
+        if command == "eval":
+            p.add_argument("--out", default="eval-results/ab")
+        if command == "verify-eval":
+            p.add_argument("report_dir")
+        if command == "market":
+            p.add_argument("action", choices=["check", "search", "install", "status", "rollback"])
+            p.add_argument("value", nargs="?", default="")
     for command in ("run", "demo"):
         p = sub.add_parser(command, help=COMMAND_HELP[command], description=COMMAND_HELP[command])
         p.add_argument("--workspace", default="workspace" if command == "run" else ".demo/workspace", help="Каталог изменяемого проекта")
@@ -117,6 +141,8 @@ def main(argv=None):
     args = build_parser().parse_args(argv)
     runtime = None
     try:
+        if args.command in {"chat", "web", "eval", "verify-eval", "doctor", "stats", "market"}:
+            return extended(args)
         store = Store(args.state_dir)
         def fault(point, call):
             if getattr(args, "crash_at", None) == point:
@@ -170,6 +196,128 @@ def main(argv=None):
     except (ValueError, OSError) as exc:
         print(str(exc), file=sys.stderr)
         return 2
+
+
+def display_json(value):
+    print(json.dumps(value, ensure_ascii=False, indent=2))
+
+
+def terminal_event(item):
+    kind, data = item["type"], item["data"]
+    if kind == "tool_call":
+        print(f"[tool] {data['name']} {json.dumps(data['arguments'], ensure_ascii=False)[:180]}", flush=True)
+    elif kind == "tool_result":
+        print(f"[tool] {data['name']}: {'OK' if data['result'].get('ok') else data['result'].get('error', 'ошибка')}", flush=True)
+    elif kind == "skill_loaded":
+        print(f"[skill] {data['name']}", flush=True)
+    elif kind == "mcp_call":
+        print(f"[MCP] {data['server']}/{data['tool']}", flush=True)
+    elif kind in {"mcp_error", "skill_error", "error"}:
+        print(f"[error] {data.get('name', data.get('server', ''))} {data.get('error', '')}", flush=True)
+
+
+def chat(app, args):
+    if app.settings()["market"]["enabled"]:
+        state = app.refresh()
+        if state["news"]:
+            print("[market] Доступны: " + ", ".join(state["news"]))
+    session = args.session
+    if session:
+        for run in app.inspect(session)["runs"]:
+            print(f"Вы · {run['task']}\nАгент · {run['final'] or run['status']}")
+    print("Команды /stats, /doctor, /resume, /exit.")
+    while True:
+        try:
+            message = input("\nВы › ").strip()
+            if message in {"/exit", "/quit"}:
+                return 0
+            if not message:
+                continue
+            if message in {"/stats", "/doctor"}:
+                events = app.store.events(session)
+                from .events import doctor, statistics
+                display_json(doctor(events) if message == "/doctor" else statistics(events))
+                continue
+            if message == "/resume":
+                runs = app.store.runs(session)
+                if not runs:
+                    print("В сессии пока нет запусков")
+                    continue
+                runtime = app.continue_run(runs[-1]["run_id"])
+                if runtime.state["status"] == "model_error":
+                    runtime.resume_model_error()
+            else:
+                runtime = app.create(message, session, mode=args.mode, plan=args.plan)
+                session = runtime.state["session_id"]
+                print(f"Сессия {session} · запуск {runtime.state['run_id']}")
+                for item in app.store.events(session):
+                    if item["run_id"] == runtime.state["run_id"]:
+                        terminal_event(item)
+                        if item["type"] == "skills_discovered":
+                            print(f"[skills] Найдено {len(item['data']['catalog'])}")
+            runtime.event_sink = terminal_event
+            runtime.drive()
+            while runtime.state["status"] in {"awaiting_action", "awaiting_plan"}:
+                show(runtime)
+                decision = input("Разрешить? [y/n/пусто: отложить] ").strip().lower()
+                if not decision:
+                    break
+                approve = decision in {"y", "yes", "д", "да"}
+                reason = "Подтверждено" if approve else input("Причина отказа › ").strip() or "Отказ пользователя"
+                if runtime.state["status"] == "awaiting_action":
+                    runtime.decide_action(runtime.state["pending"][0]["id"], approve, reason)
+                else:
+                    runtime.decide_plan(approve, reason)
+                runtime.drive()
+            if runtime.state["status"] not in {"awaiting_action", "awaiting_plan"}:
+                show(runtime)
+        except (EOFError, KeyboardInterrupt):
+            print()
+            return 0
+        except (ValueError, OSError) as exc:
+            print(str(exc), file=sys.stderr)
+
+
+def extended(args):
+    from .app import App
+    from .events import statistics
+    if args.command == "verify-eval":
+        from .evaluation import verify_saved
+        print(f"Перепроверено попыток: {verify_saved(args.report_dir)}")
+        return 0
+    if args.command == "eval":
+        import hashlib
+        from .evaluation import run_eval
+        out = Path(args.out).resolve()
+        out_id = hashlib.sha256(str(out).encode("utf-8")).hexdigest()[:20]
+        state_dir = Path(args.state_dir) / "eval-state" / out_id
+        run_eval(out, state_dir)
+        print(f"Сводка {out / 'summary.md'}")
+        return 0
+    app = App(args.state_dir, getattr(args, "workspace", "workspace"), getattr(args, "policy", "policy.json"))
+    if args.command == "chat":
+        return chat(app, args)
+    if args.command == "web":
+        from .web import serve
+        return serve(app, args.port)
+    if args.command == "doctor":
+        display_json(app.doctor(args.session_id))
+    elif args.command == "stats":
+        display_json(statistics(app.store.events(args.session_id)))
+    else:
+        market = app.market()
+        Policy(app.workspace, app.policy_file).check_extension("market", "auto", "execution")
+        if args.action == "check":
+            display_json(app.refresh())
+        elif args.action == "status":
+            display_json(market.state())
+        elif args.action == "search":
+            display_json(market.search(args.value))
+        elif args.action == "install":
+            display_json(market.install(args.value))
+        else:
+            display_json(market.rollback(args.value))
+    return 0
 
 
 if __name__ == "__main__":

@@ -62,6 +62,7 @@ def metadata(model, variants, cases, servers, policy_file):
     inputs += [ROOT / "evals/fixtures/label/label.txt"]
     return {"model": model.model, "model_revision": os.environ.get("AGENT_MODEL_REVISION"),
             "endpoint": model.base, "temperature": 0.2, "max_output_tokens": 4096,
+            "context_limit": getattr(model, "context_limit", None), "request_timeout_seconds": 60,
             "mode": "auto", "python": sys.version.split()[0], "cases": [c["id"] for c in cases],
             "dependencies": {name: importlib.metadata.version(name) for name in ("PyYAML", "jsonschema")},
             "trials_per_variant": TRIES, "mcp": servers,
@@ -136,18 +137,35 @@ def summarize(out, rows, meta):
         variants = {}
         for variant in meta["variants"]:
             items = [r for r in rows if r["case_id"] == case_id and r["variant"] == variant]
+            def aggregate(field):
+                known = [r[field]["total"] for r in items if r[field]["total"] is not None]
+                complete = [r[field]["total"] for r in items if r[field]["availability"] == "complete"]
+                return {"known_total": sum(known) if known else None, "complete_trials": len(complete),
+                        "complete_mean": round(sum(complete) / len(complete), 1) if complete else None}
+            calls = {}
+            for r in items:
+                for name, count in r["mcp_calls"].items():
+                    calls[name] = calls.get(name, 0) + count
             variants[variant] = {"passed": sum(r["outcome_pass"] for r in items), "trials": len(items),
                 "routing_errors": sum(r["routing_pass_or_na"] is False for r in items),
                 "tool_failures": sum(not r["tools_pass"] for r in items),
+                "input_tokens": aggregate("input_tokens"), "output_tokens": aggregate("output_tokens"),
+                "mcp_calls": calls,
                 "usage_complete": sum(all(r[k]["availability"] == "complete" for k in ("input_tokens", "output_tokens")) for r in items)}
         summary[case_id] = variants
     save_json(out / "summary.json", {"configuration": meta, "scenarios": summary, "trials": rows})
     lines = ["# Результаты eval", "",
-             "| Сценарий | Версия | Успех | Ошибки выбора | Ошибки действий | Полный usage |",
-             "|---|---|---:|---:|---:|---:|"]
+             "Среднее число токенов рассчитано по попыткам с полными данными для соответствующей категории.",
+             "",
+             "| Сценарий | Версия | Успех | Ошибки выбора | Ошибки действий | Полный usage | Ср. вход | Ср. выход | MCP |",
+             "|---|---|---:|---:|---:|---:|---:|---:|---:|"]
     for case, variants in summary.items():
         for variant, s in variants.items():
-            lines.append(f"| {case} | {variant} | {s['passed']}/{s['trials']} | {s['routing_errors']} | {s['tool_failures']} | {s['usage_complete']}/{s['trials']} |")
+            input_mean, output_mean = (s[field]["complete_mean"] for field in ("input_tokens", "output_tokens"))
+            lines.append(f"| {case} | {variant} | {s['passed']}/{s['trials']} | {s['routing_errors']} | "
+                         f"{s['tool_failures']} | {s['usage_complete']}/{s['trials']} | "
+                         f"{input_mean if input_mean is not None else 'unknown'} | "
+                         f"{output_mean if output_mean is not None else 'unknown'} | {sum(s['mcp_calls'].values())} |")
     lines.extend(["", "| Сценарий | Версия | № | Run ID и события | Результат | Скиллы выбраны | Вход | Выход | Загрузки | MCP | Ошибка |",
                   "|---|---|---:|---|---|---|---:|---:|---|---|---|"])
     for r in rows:
@@ -161,7 +179,7 @@ def summarize(out, rows, meta):
     return {"scenarios": summary, "trials": rows}
 
 
-def run_eval(out, state_dir, variants=None, *, progress=print, policy_file=POLICY):
+def run_eval(out, state_dir, variants=None, *, progress=print, policy_file=POLICY, model=None):
     out = Path(out).resolve()
     out.mkdir(parents=True, exist_ok=True)
     store = Store(Path(state_dir).resolve())
@@ -172,7 +190,7 @@ def run_eval(out, state_dir, variants=None, *, progress=print, policy_file=POLIC
         if errors:
             raise ValueError(f"Не удалось заморозить каталог eval: {errors}")
         variants = {"A": None, "B": skills}
-    model = ChatModel()
+    model = model or ChatModel()
     tools, errors = mcp.discover(servers)
     diagnostics = [("mcp_discovered", item) for item in tools.values()]
     diagnostics.extend(("mcp_error", item) for item in errors)
@@ -209,3 +227,44 @@ def update_decision(result):
     if totals["new"] * 100 > totals["old"] * 120:
         return False, f"Расход токенов вырос более чем на 20%: {totals['old']} → {totals['new']}"
     return True, f"Качество и проверки сохранены. Расход токенов: {totals['old']} → {totals['new']}"
+
+
+def verify_saved(out):
+    out = Path(out).resolve()
+    document = read_json(out / "summary.json")
+    cases = {item["id"]: item for item in read_json(CASES)}
+    rows = document["trials"]
+    configuration = document["configuration"]
+    expected = {(case, version, number) for case in configuration["cases"]
+                for version in configuration["variants"] for number in range(1, TRIES + 1)}
+    started = {(r["case_id"], r["variant"], r["trial"]) for r in rows}
+    if started != expected or len(rows) != len(expected):
+        raise ValueError("В отчёте отсутствуют попытки или есть дубликаты")
+    for column in ("session_id", "run_id"):
+        if len({r[column] for r in rows}) != len(rows):
+            raise ValueError(f"Идентификатор {column} повторяется")
+    for row in rows:
+        path = out / row["events"]
+        events = [json.loads(text) for text in path.read_text(encoding="utf-8").splitlines()]
+        if not events or any(e["run_id"] != row["run_id"] or e["session_id"] != row["session_id"] for e in events):
+            raise ValueError(f"События не относятся к trial: {row['run_id']}")
+        first = events[0]
+        case = cases[row["case_id"]]
+        if first["type"] != "run_started" or first["data"]["task"] != case["request"]:
+            raise ValueError(f"Исходный запрос отличается: {row['run_id']}")
+        recorded = [e["data"]["result"] for e in events if e["type"] == "tool_result" and (
+            e["data"]["name"] in {"write_file", "delete_file"} and e["data"]["result"].get("ok") or
+            e["data"]["name"] == "Bash" and "exit_code" in e["data"]["result"])]
+        state = {"status": row["status"], "final": row["final"], "journal": recorded}
+        stats = statistics(events)
+        chosen = [e["data"]["name"] for e in events if e["type"] == "skill_loaded"]
+        expected_routing = "n/a" if configuration["variants"][row["variant"]] is None else set(chosen) == set(case["skills"])
+        actual = {"statistics": stats, "skill_activations": chosen, "routing_pass_or_na": expected_routing,
+                  "outcome_pass": eval_checks.check(case["id"], path.parent / "artifacts", state)}
+        actual["tools_pass"], actual["policy_pass"] = checks_actions(case, events, state)
+        for key in ("input_tokens", "output_tokens"):
+            actual[key] = stats["usage"][key]
+        differences = [name for name, value in actual.items() if row[name] != value]
+        if differences:
+            raise ValueError(f"Данные trial {row['run_id']} не совпали: {', '.join(differences)}")
+    return len(rows)

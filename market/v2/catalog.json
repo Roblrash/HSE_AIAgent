@@ -10,6 +10,13 @@
       "sha256": "0b9275945b6ad9280cab1f91653f4a8cc39c25449af411efbd4ba3292c5144d3"
     },
     {
+      "name": "investigate-test-failure",
+      "description": "Использовать при запросе исправить падение тестов или ошибку расчёта в учебном Python-проекте.",
+      "version": "2.0.0",
+      "path": "packages/investigate-test-failure/SKILL.md",
+      "sha256": "7de1e4389128b5d6591827acee9b9404ef97ab20039f937f96618b4b7207c0de"
+    },
+    {
       "name": "python-checklist",
       "description": "Использовать для составления чеклиста приёмки нового Python-модуля до реализации.",
       "version": "1.0.0",

@@ -1,0 +1,77 @@
+{
+  "case_id": "copy-label",
+  "variant": "new",
+  "trial": 3,
+  "run_id": "67429317a8f747fbbd15da58799049ba",
+  "session_id": "c4c57690b4144961ae78b904608d61c8",
+  "status": "completed",
+  "outcome_pass": true,
+  "routing_pass_or_na": true,
+  "tools_pass": true,
+  "policy_pass": true,
+  "input_tokens": {
+    "total": 4841,
+    "reported": 4,
+    "availability": "complete"
+  },
+  "output_tokens": {
+    "total": 120,
+    "reported": 4,
+    "availability": "complete"
+  },
+  "skill_activations": [],
+  "mcp_calls": {},
+  "error": null,
+  "statistics": {
+    "usage": {
+      "requests": 4,
+      "input_tokens": {
+        "total": 4841,
+        "reported": 4,
+        "availability": "complete"
+      },
+      "output_tokens": {
+        "total": 120,
+        "reported": 4,
+        "availability": "complete"
+      },
+      "cached_input_tokens": {
+        "total": 3733,
+        "reported": 4,
+        "availability": "complete"
+      }
+    },
+    "doctor_model_requests": 0,
+    "skills": {},
+    "tools": {
+      "list_files": 1,
+      "read_file": 1,
+      "write_file": 1
+    },
+    "mcp": {},
+    "unique_skills": 0,
+    "unique_tools": 3,
+    "runs": {
+      "67429317a8f747fbbd15da58799049ba": {
+        "requests": 4,
+        "input_tokens": {
+          "total": 4841,
+          "reported": 4,
+          "availability": "complete"
+        },
+        "output_tokens": {
+          "total": 120,
+          "reported": 4,
+          "availability": "complete"
+        },
+        "cached_input_tokens": {
+          "total": 3733,
+          "reported": 4,
+          "availability": "complete"
+        }
+      }
+    }
+  },
+  "final": "Я прочитал файл `label.txt` и создал файл `label-copy.txt` с точно таким же содержимым: `release-amber-17\\n`. Содержимое сохранено без изменений.",
+  "events": "trials/copy-label-new3/events.jsonl"
+}

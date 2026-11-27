@@ -59,6 +59,17 @@
         "trials": 3,
         "routing_errors": 0,
         "tool_failures": 3,
+        "input_tokens": {
+          "known_total": 3770,
+          "complete_trials": 2,
+          "complete_mean": 1885.0
+        },
+        "output_tokens": {
+          "known_total": 178,
+          "complete_trials": 2,
+          "complete_mean": 89.0
+        },
+        "mcp_calls": {},
         "usage_complete": 2
       },
       "B": {
@@ -66,6 +77,17 @@
         "trials": 3,
         "routing_errors": 3,
         "tool_failures": 2,
+        "input_tokens": {
+          "known_total": 35784,
+          "complete_trials": 3,
+          "complete_mean": 11928.0
+        },
+        "output_tokens": {
+          "known_total": 3736,
+          "complete_trials": 3,
+          "complete_mean": 1245.3
+        },
+        "mcp_calls": {},
         "usage_complete": 3
       }
     },
@@ -75,6 +97,19 @@
         "trials": 3,
         "routing_errors": 0,
         "tool_failures": 0,
+        "input_tokens": {
+          "known_total": 9423,
+          "complete_trials": 3,
+          "complete_mean": 3141.0
+        },
+        "output_tokens": {
+          "known_total": 340,
+          "complete_trials": 3,
+          "complete_mean": 113.3
+        },
+        "mcp_calls": {
+          "qa/list_checks": 3
+        },
         "usage_complete": 3
       },
       "B": {
@@ -82,6 +117,19 @@
         "trials": 3,
         "routing_errors": 3,
         "tool_failures": 0,
+        "input_tokens": {
+          "known_total": 11442,
+          "complete_trials": 3,
+          "complete_mean": 3814.0
+        },
+        "output_tokens": {
+          "known_total": 348,
+          "complete_trials": 3,
+          "complete_mean": 116.0
+        },
+        "mcp_calls": {
+          "qa/list_checks": 3
+        },
         "usage_complete": 3
       }
     },
@@ -91,6 +139,17 @@
         "trials": 3,
         "routing_errors": 0,
         "tool_failures": 0,
+        "input_tokens": {
+          "known_total": 11847,
+          "complete_trials": 3,
+          "complete_mean": 3949.0
+        },
+        "output_tokens": {
+          "known_total": 346,
+          "complete_trials": 3,
+          "complete_mean": 115.3
+        },
+        "mcp_calls": {},
         "usage_complete": 3
       },
       "B": {
@@ -98,6 +157,17 @@
         "trials": 3,
         "routing_errors": 0,
         "tool_failures": 0,
+        "input_tokens": {
+          "known_total": 14523,
+          "complete_trials": 3,
+          "complete_mean": 4841.0
+        },
+        "output_tokens": {
+          "known_total": 348,
+          "complete_trials": 3,
+          "complete_mean": 116.0
+        },
+        "mcp_calls": {},
         "usage_complete": 3
       }
     },
@@ -107,6 +177,17 @@
         "trials": 3,
         "routing_errors": 0,
         "tool_failures": 0,
+        "input_tokens": {
+          "known_total": 7649,
+          "complete_trials": 3,
+          "complete_mean": 2549.7
+        },
+        "output_tokens": {
+          "known_total": 762,
+          "complete_trials": 3,
+          "complete_mean": 254.0
+        },
+        "mcp_calls": {},
         "usage_complete": 3
       },
       "B": {
@@ -114,6 +195,17 @@
         "trials": 3,
         "routing_errors": 0,
         "tool_failures": 0,
+        "input_tokens": {
+          "known_total": 6735,
+          "complete_trials": 3,
+          "complete_mean": 2245.0
+        },
+        "output_tokens": {
+          "known_total": 335,
+          "complete_trials": 3,
+          "complete_mean": 111.7
+        },
+        "mcp_calls": {},
         "usage_complete": 3
       }
     },
@@ -123,6 +215,19 @@
         "trials": 3,
         "routing_errors": 0,
         "tool_failures": 0,
+        "input_tokens": {
+          "known_total": 5676,
+          "complete_trials": 3,
+          "complete_mean": 1892.0
+        },
+        "output_tokens": {
+          "known_total": 125,
+          "complete_trials": 3,
+          "complete_mean": 41.7
+        },
+        "mcp_calls": {
+          "qa/unavailable_checks": 3
+        },
         "usage_complete": 3
       },
       "B": {
@@ -130,6 +235,19 @@
         "trials": 3,
         "routing_errors": 3,
         "tool_failures": 0,
+        "input_tokens": {
+          "known_total": 7014,
+          "complete_trials": 3,
+          "complete_mean": 2338.0
+        },
+        "output_tokens": {
+          "known_total": 125,
+          "complete_trials": 3,
+          "complete_mean": 41.7
+        },
+        "mcp_calls": {
+          "qa/unavailable_checks": 3
+        },
         "usage_complete": 3
       }
     }

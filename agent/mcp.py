@@ -1,7 +1,7 @@
 import json
 import os
 from pathlib import Path
-from queue import Queue, Empty
+from queue import Queue, Empty, Full
 import re
 import subprocess
 import sys
@@ -10,6 +10,7 @@ from time import monotonic
 
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError, ValidationError
+from referencing import Registry
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -70,10 +71,10 @@ class Client:
                     self.inbox.put_nowait(None)
                     return
                 self.inbox.put_nowait(json.loads(line))
-        except (OSError, ValueError):
+        except (OSError, ValueError, Full):
             try:
                 self.inbox.put_nowait(None)
-            except Exception:
+            except Full:
                 return
 
     def send(self, message):
@@ -176,6 +177,6 @@ def validate_call(servers, entry, args):
     if not config.get("enabled", True) or entry["tool"] not in config.get("allow", []):
         raise MCPError("Инструмент запрещён списком доступа сервера")
     try:
-        Draft202012Validator(entry["schema"]).validate(args)
+        Draft202012Validator(entry["schema"], registry=Registry()).validate(args)
     except ValidationError as exc:
         raise MCPError(f"Аргументы MCP: {exc.message}") from exc

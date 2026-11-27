@@ -8,6 +8,13 @@
       "version": "3.0.0",
       "path": "packages/check-report/SKILL.md",
       "sha256": "394ca1da6ec1eb4ff22028c9190f6b4619af4e1b1aa792abfcc4fd0ad1598ea4"
+    },
+    {
+      "name": "investigate-test-failure",
+      "description": "Технический пример пакета с некорректным именем.",
+      "version": "3.0.0",
+      "path": "packages/investigate-test-failure/SKILL.md",
+      "sha256": "0994bd7e86030cfbf236217357cae246155752348b33364c5e575b23aa5be9da"
     }
   ]
 }

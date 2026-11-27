@@ -8,6 +8,13 @@
       "version": "1.0.0",
       "path": "packages/check-report/SKILL.md",
       "sha256": "f1e8ac52a0283fc3a4d814a1fabdc8f0932a3c3cab3716329e0ed9912892b478"
+    },
+    {
+      "name": "investigate-test-failure",
+      "description": "Использовать при запросе исправить падение тестов или ошибку расчёта в учебном Python-проекте.",
+      "version": "1.0.0",
+      "path": "packages/investigate-test-failure/SKILL.md",
+      "sha256": "2b5d09fa0f0bad3f20c4233ff281ed4cdee1a18621a8797a846c7f785b3a08da"
     }
   ]
 }

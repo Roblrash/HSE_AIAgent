@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ru" data-type="software">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="page-type" content="software">
+  <meta name="site-kind" content="software">
+  <title>Практикум · Агент для кода</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <aside class="rail">
+    <a class="brand" href="/"> <span class="mark" aria-hidden="true">{ }</span> Практикум</a>
+    <button class="new" id="new-session">Новый диалог <span aria-hidden="true">+</span></button>
+    <nav aria-label="Разделы" id="navigation">
+      <button data-view="dialog" aria-current="page">Диалог</button>
+      <button data-view="settings">Настройки</button>
+      <button data-view="doctor">Доктор</button>
+      <button data-view="eval">Проверка качества</button>
+    </nav>
+    <div class="session-list">
+      <h2>История</h2>
+      <div id="sessions"></div>
+    </div>
+  </aside>
+  <main>
+    <header class="mast"><div><span class="workspace">Рабочая папка</span><span class="divider">/</span><span class="workspace-path">workspace</span></div>
+      <span id="connection" class="connection" role="status">Локально</span></header>
+    <p id="notice" role="alert" hidden></p>
+    <section id="dialog" class="view dialog" aria-labelledby="dialog-title">
+      <div class="conversation">
+        <header class="section-head"><div><h1 id="dialog-title">Диалог</h1><p id="session-id">Новая сессия</p></div></header>
+        <div id="messages" class="messages"></div>
+        <form id="prompt-form" class="composer">
+          <label for="prompt">Запрос</label>
+          <textarea id="prompt" rows="3" required placeholder="Например, собери список упавших проверок из QA"></textarea>
+          <div class="composer-controls">
+            <label class="check"><input type="checkbox" id="plan"> Сначала план</label>
+            <button class="primary" type="submit">Отправить</button>
+          </div>
+        </form>
+      </div>
+      <aside class="inspector" aria-labelledby="timeline-title">
+        <header class="section-head"><div><h2 id="timeline-title">События</h2><p>Ход текущей сессии</p></div></header>
+        <div id="stats" class="metrics"></div>
+        <div id="timeline" class="timeline"></div>
+      </aside>
+    </section>
+    <section id="settings" class="view scroll" aria-labelledby="settings-title" hidden>
+      <div class="content">
+        <header class="section-head"><div><h1 id="settings-title">Настройки</h1></div></header>
+        <form id="settings-form">
+          <div class="panel"><h2>Модель и режим</h2>
+            <div class="fields"><label>Имя модели<input id="model-name" placeholder="Из OPENAI_MODEL"></label>
+              <label>Адрес API<input id="model-base" placeholder="http://127.0.0.1:11434/v1"></label>
+              <label>Подтверждения<select id="mode"><option value="safe">Спрашивать перед записью</option><option value="auto">Авто по policy</option></select></label></div>
+          </div>
+          <div class="panel"><h2>Скиллы</h2><label class="check"><input type="checkbox" id="skills-enabled"> Поддержка скиллов</label><div id="skill-list"></div></div>
+          <div class="panel"><h2>MCP-серверы</h2>
+            <label for="mcp-config">Конфигурация доверенных локальных серверов (JSON)</label>
+            <textarea id="mcp-config" class="mono" rows="9" spellcheck="false"></textarea>
+            <button type="button" id="probe">Проверить подключение</button><div id="mcp-tools"></div>
+          </div>
+          <div class="panel"><h2>Маркет</h2>
+            <label>Локальный источник<input id="market-source" placeholder="market/v1"></label>
+            <div class="controls"><label class="check"><input type="checkbox" id="market-enabled"> Проверять каталог при старте</label>
+              <label class="check"><input type="checkbox" id="auto-update"> Автообновление через eval</label></div>
+            <button type="submit" class="primary">Сохранить настройки</button>
+          </div>
+        </form>
+        <div class="panel" id="market-panel">
+          <div class="section-head"><div><h2>Каталог и версии</h2><p id="market-status" role="status"></p></div><button type="button" id="market-refresh">Проверить каталог</button></div>
+          <form class="controls" id="search-form"><label class="grow">Поиск скиллов<input id="market-query" placeholder="Имя или описание"></label><button>Найти</button></form>
+          <div id="market-catalog"></div><div id="market-installed"></div><div id="market-updates"></div><div id="market-events"></div>
+        </div>
+      </div>
+    </section>
+    <section id="doctor" class="view scroll" aria-labelledby="doctor-title" hidden>
+      <div class="content">
+        <header class="section-head"><div><h1 id="doctor-title">Доктор сессии</h1><p>Счётчики и находки по событиям</p></div><button id="doctor-run">Пересчитать</button></header>
+        <div id="findings"></div>
+      </div>
+    </section>
+    <section id="eval" class="view scroll" aria-labelledby="eval-title" hidden>
+      <div class="content">
+        <header class="section-head"><div><h1 id="eval-title">Проверка качества</h1><p id="eval-status" role="status">Сравнение по пяти сценариям</p></div><button id="eval-run" class="primary">Запустить A/B</button></header>
+        <label>Отчёт<select id="report-list"></select></label>
+        <div id="report-content"></div>
+        <div id="trial-content"></div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
