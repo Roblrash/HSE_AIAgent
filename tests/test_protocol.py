@@ -7,7 +7,8 @@ import unittest
 from unittest.mock import patch
 
 from agent.executor import bash
-from agent.model import ChatModel, response, tool_call
+from agent.model import ChatModel
+from tests.model_fixture import response, tool_call
 from agent.policy import PolicyError, reject_links
 from agent.schema import validate, ValidationError
 

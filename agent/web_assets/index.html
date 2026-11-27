@@ -11,13 +11,13 @@
 </head>
 <body>
   <aside class="rail">
-    <a class="brand" href="/"> <span class="mark" aria-hidden="true">{ }</span> Практикум</a>
-    <button class="new" id="new-session">Новый диалог <span aria-hidden="true">+</span></button>
+    <a class="brand" href="/"><span class="mark" aria-hidden="true"></span><span>Практикум<small>Работа с кодом</small></span></a>
+    <button class="new" id="new-session"><span aria-hidden="true">+</span> Новый диалог</button>
     <nav aria-label="Разделы" id="navigation">
-      <button data-view="dialog" aria-current="page">Диалог</button>
-      <button data-view="settings">Настройки</button>
-      <button data-view="doctor">Доктор</button>
-      <button data-view="eval">Проверка качества</button>
+      <button data-view="dialog" aria-current="page"><span aria-hidden="true">□</span> Диалог</button>
+      <button data-view="settings"><span aria-hidden="true">⊞</span> Настройки</button>
+      <button data-view="doctor"><span aria-hidden="true">◎</span> Диагностика</button>
+      <button data-view="eval"><span aria-hidden="true">▥</span> Проверка качества</button>
     </nav>
     <div class="session-list">
       <h2>История</h2>
@@ -25,48 +25,71 @@
     </div>
   </aside>
   <main>
-    <header class="mast"><div><span class="workspace">Рабочая папка</span><span class="divider">/</span><span class="workspace-path">workspace</span></div>
-      <span id="connection" class="connection" role="status">Локально</span></header>
+    <header class="mast">
+      <div class="location"><span class="workspace">Проект</span><span class="divider">/</span><span id="workspace-path" class="workspace-path">workspace</span></div>
+      <div class="mast-actions">
+        <button id="connection" type="button" class="connection" aria-label="Настройки подключения" data-status="checking">Проверяем модель…</button>
+        <button id="activity-toggle" type="button" aria-controls="activity" aria-expanded="false">События</button>
+      </div>
+    </header>
     <p id="notice" role="alert" hidden></p>
     <section id="dialog" class="view dialog" aria-labelledby="dialog-title">
       <div class="conversation">
-        <header class="section-head"><div><h1 id="dialog-title">Диалог</h1><p id="session-id">Новая сессия</p></div></header>
-        <div id="messages" class="messages"></div>
+        <header class="section-head conversation-head"><div><h1 id="dialog-title">Диалог</h1><p id="session-id"></p></div></header>
+        <div class="chat-scroll">
+          <div id="model-banner" class="model-banner" hidden>
+            <p id="model-hint"></p><button type="button" id="model-retry">Повторить проверку</button>
+          </div>
+          <div id="welcome" class="welcome">
+            <h2>С чего начнём?</h2>
+            <p>Задайте вопрос о коде или поручите агенту изменить файл. Запись потребует подтверждения в безопасном режиме.</p>
+            <div class="starters" aria-label="Примеры запросов">
+              <button type="button" data-prompt="Прочитай order.py и объясни, как сейчас считается скидка. Файлы не меняй."><strong>Разобраться в коде</strong><span>Объяснить расчёт скидки в order.py</span></button>
+              <button type="button" data-prompt="Найди в реестре QA проверки со статусом failed. Сохрани в failed-checks.json плоский JSON-массив: только строки с ID, без объектов и других полей. После записи прочитай файл и перечисли сохранённые ID."><strong>Собрать сводку QA</strong><span>Сохранить ID упавших проверок</span></button>
+            </div>
+          </div>
+          <div id="messages" class="messages" role="log" aria-label="Переписка"></div>
+        </div>
         <form id="prompt-form" class="composer">
-          <label for="prompt">Запрос</label>
-          <textarea id="prompt" rows="3" required placeholder="Например, собери список упавших проверок из QA"></textarea>
+          <label for="prompt" class="sr-only">Запрос</label>
+          <textarea id="prompt" rows="2" required placeholder="Напишите, что нужно сделать…"></textarea>
           <div class="composer-controls">
             <label class="check"><input type="checkbox" id="plan"> Сначала план</label>
-            <button class="primary" type="submit">Отправить</button>
+            <div class="send"><span class="key-hint"><kbd>Ctrl</kbd> + <kbd>Enter</kbd></span><button class="primary" type="submit">Отправить</button></div>
           </div>
         </form>
       </div>
-      <aside class="inspector" aria-labelledby="timeline-title">
-        <header class="section-head"><div><h2 id="timeline-title">События</h2><p>Ход текущей сессии</p></div></header>
+      <aside id="activity" class="inspector" aria-labelledby="timeline-title" hidden>
+        <header class="section-head"><h2 id="timeline-title">Ход работы</h2><button id="activity-close" type="button" aria-label="Скрыть события">×</button></header>
         <div id="stats" class="metrics"></div>
+        <label class="check event-filter"><input id="all-events" type="checkbox"> Технические события</label>
         <div id="timeline" class="timeline"></div>
       </aside>
     </section>
     <section id="settings" class="view scroll" aria-labelledby="settings-title" hidden>
       <div class="content">
-        <header class="section-head"><div><h1 id="settings-title">Настройки</h1></div></header>
+        <header class="section-head"><div><h1 id="settings-title">Настройки</h1><p id="settings-feedback" role="status"></p></div>
+          <button type="submit" form="settings-form" class="primary">Сохранить настройки</button>
+        </header>
         <form id="settings-form">
           <div class="panel"><h2>Модель и режим</h2>
-            <div class="fields"><label>Имя модели<input id="model-name" placeholder="Из OPENAI_MODEL"></label>
+            <div class="fields"><label>Имя модели<input id="model-name" placeholder="qwen3:4b-instruct"></label>
               <label>Адрес API<input id="model-base" placeholder="http://127.0.0.1:11434/v1"></label>
-              <label>Подтверждения<select id="mode"><option value="safe">Спрашивать перед записью</option><option value="auto">Авто по policy</option></select></label></div>
+              <label>Подтверждения<select id="mode"><option value="safe">Спрашивать перед записью</option><option value="auto">Выполнять разрешённое автоматически</option></select></label></div>
+            <div class="controls inline"><button id="model-test" type="button">Проверить модель</button><p id="model-feedback" role="status"></p></div>
           </div>
           <div class="panel"><h2>Скиллы</h2><label class="check"><input type="checkbox" id="skills-enabled"> Поддержка скиллов</label><div id="skill-list"></div></div>
           <div class="panel"><h2>MCP-серверы</h2>
-            <label for="mcp-config">Конфигурация доверенных локальных серверов (JSON)</label>
-            <textarea id="mcp-config" class="mono" rows="9" spellcheck="false"></textarea>
             <button type="button" id="probe">Проверить подключение</button><div id="mcp-tools"></div>
+            <details class="advanced"><summary>Изменить конфигурацию MCP</summary>
+              <label for="mcp-config" class="sr-only">Конфигурация доверенных серверов в JSON</label>
+              <textarea id="mcp-config" class="mono" rows="9" spellcheck="false"></textarea>
+            </details>
           </div>
           <div class="panel"><h2>Маркет</h2>
             <label>Локальный источник<input id="market-source" placeholder="market/v1"></label>
             <div class="controls"><label class="check"><input type="checkbox" id="market-enabled"> Проверять каталог при старте</label>
               <label class="check"><input type="checkbox" id="auto-update"> Автообновление через eval</label></div>
-            <button type="submit" class="primary">Сохранить настройки</button>
           </div>
         </form>
         <div class="panel" id="market-panel">
@@ -78,7 +101,7 @@
     </section>
     <section id="doctor" class="view scroll" aria-labelledby="doctor-title" hidden>
       <div class="content">
-        <header class="section-head"><div><h1 id="doctor-title">Доктор сессии</h1><p>Счётчики и находки по событиям</p></div><button id="doctor-run">Пересчитать</button></header>
+        <header class="section-head"><div><h1 id="doctor-title">Диагностика</h1><p>Расход и повторяющиеся действия в выбранном диалоге</p></div><button id="doctor-run">Пересчитать</button></header>
         <div id="findings"></div>
       </div>
     </section>

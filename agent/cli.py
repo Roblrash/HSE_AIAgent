@@ -1,11 +1,10 @@
 import argparse
 import json
 from pathlib import Path
-import shutil
 import sys
 
 from .journal import render_diff
-from .model import ChatModel, DemoModel
+from .model import ChatModel
 from .policy import Policy
 from .runtime import InjectedCrash, Runtime
 from .store import Store
@@ -24,7 +23,7 @@ STATE_LABELS = {
 BUDGET_LABELS = {"model_requests": "запросы к модели", "tool_calls": "вызовы инструментов",
                  "side_effects": "действия с побочным эффектом", "result_bytes": "байты результатов"}
 COMMAND_HELP = {
-    "run": "Запустить агента с настоящей моделью", "demo": "Запустить демонстрацию без модели и сети",
+    "run": "Запустить агента с моделью",
     "resume": "Продолжить сохранённый запуск", "status": "Показать состояние запуска",
     "tasks": "Показать чеклист задач", "diff": "Показать изменения файлов", "rollback": "Откатить изменения запуска",
     "abort": "Остановить запуск", "plan-approve": "Утвердить план", "plan-reject": "Отклонить план",
@@ -107,6 +106,7 @@ def build_parser():
             p.add_argument("--plan", action="store_true")
         if command == "web":
             p.add_argument("--port", type=int, default=8765)
+            p.add_argument("--open", action="store_true", help="Открыть интерфейс в браузере")
         if command == "eval":
             p.add_argument("--out", default="eval-results/ab")
         if command == "verify-eval":
@@ -114,14 +114,13 @@ def build_parser():
         if command == "market":
             p.add_argument("action", choices=["check", "search", "install", "status", "rollback"])
             p.add_argument("value", nargs="?", default="")
-    for command in ("run", "demo"):
-        p = sub.add_parser(command, help=COMMAND_HELP[command], description=COMMAND_HELP[command])
-        p.add_argument("--workspace", default="workspace" if command == "run" else ".demo/workspace", help="Каталог изменяемого проекта")
-        p.add_argument("--policy", default="policy.json", help="Файл правил вне рабочей директории")
-        p.add_argument("--mode", choices=["safe", "auto"], default="safe", help="safe: подтверждать действия; auto: исполнять разрешённые действия сразу")
-        p.add_argument("--plan", action="store_true", help="Сначала составить и утвердить план")
-        p.add_argument("--task", default=REQUEST, help="Задание агенту")
-        p.add_argument("--crash-at", choices=["after_debit", "after_execute"], help="Имитировать сбой после списания бюджета или исполнения действия")
+    p = sub.add_parser("run", help=COMMAND_HELP["run"], description=COMMAND_HELP["run"])
+    p.add_argument("--workspace", default="workspace", help="Каталог изменяемого проекта")
+    p.add_argument("--policy", default="policy.json", help="Файл правил вне рабочей директории")
+    p.add_argument("--mode", choices=["safe", "auto"], default="safe", help="safe: подтверждать действия; auto: исполнять разрешённые действия сразу")
+    p.add_argument("--plan", action="store_true", help="Сначала составить и утвердить план")
+    p.add_argument("--task", default=REQUEST, help="Задание агенту")
+    p.add_argument("--crash-at", choices=["after_debit", "after_execute"], help="Имитировать сбой после списания бюджета или исполнения действия")
     for command in ("resume", "status", "tasks", "diff", "rollback", "abort", "plan-approve", "plan-reject", "approve", "deny", "resolve"):
         p = sub.add_parser(command, help=COMMAND_HELP[command], description=COMMAND_HELP[command])
         p.add_argument("run_id", help="Идентификатор сохранённого запуска")
@@ -147,27 +146,16 @@ def main(argv=None):
         def fault(point, call):
             if getattr(args, "crash_at", None) == point:
                 raise InjectedCrash(f"управляемый сбой {point}: {call['id']}")
-        if args.command in {"run", "demo"}:
-            if args.command == "demo":
-                target = Path(args.workspace).resolve()
-                if target.exists():
-                    raise ValueError("каталог demo уже существует; задайте новый --workspace для новой демонстрации")
-                source = Path(__file__).resolve().parent.parent / "workspace"
-                shutil.copytree(source, target)
-                model = DemoModel()
-            else:
-                model = ChatModel()
-            runtime = Runtime.start(store, Policy(args.workspace, args.policy), model, args.task,
+        if args.command == "run":
+            runtime = Runtime.start(store, Policy(args.workspace, args.policy), ChatModel(), args.task,
                                     args.mode, args.plan, fault=fault)
-            runtime.state["backend"] = "demo" if args.command == "demo" else "chat"
-            runtime.save()
             print("Создан запуск: " + runtime.state["run_id"], flush=True)
             runtime.drive()
         else:
             runtime = Runtime.load(store, args.run_id, fault=fault)
             command = args.command
             if command == "resume":
-                runtime.model = DemoModel() if runtime.state.get("backend") == "demo" else ChatModel()
+                runtime.model = ChatModel()
                 if runtime.state["status"] == "model_error":
                     runtime.resume_model_error()
                 runtime.drive()
@@ -299,7 +287,7 @@ def extended(args):
         return chat(app, args)
     if args.command == "web":
         from .web import serve
-        return serve(app, args.port)
+        return serve(app, args.port, open_browser=args.open)
     if args.command == "doctor":
         display_json(app.doctor(args.session_id))
     elif args.command == "stats":

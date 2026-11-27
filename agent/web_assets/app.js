@@ -2,7 +2,7 @@
 
 const el = (id) => document.getElementById(id);
 const state = { session: localStorage.getItem("session"), view: "dialog", after: 0, runs: "", disabled: [],
-  report: "", activeSession: null, pending: false, jobs: {}, poll: false, paint: 0 };
+  report: "", pending: false, jobs: {}, poll: false, paint: 0 };
 const names = {
   run_started: "Запуск", run_completed: "Ответ", skills_discovered: "Каталог скиллов", skill_loaded: "Скилл",
   skill_error: "Ошибка скилла", tool_call: "Вызов", tool_result: "Результат", tool_denied: "Запрет policy",
@@ -61,6 +61,7 @@ function query(path, params) {
 
 function fillView(view) {
   state.view = view;
+  el("activity-toggle").hidden = view !== "dialog";
   for (const panel of document.querySelectorAll(".view")) panel.hidden = panel.id !== view;
   for (const link of document.querySelectorAll("[data-view]")) {
     if (link.dataset.view === view) link.setAttribute("aria-current", "page");
@@ -71,8 +72,32 @@ function fillView(view) {
   if (view === "eval") return loadReports();
 }
 
+function setActivity(open) {
+  el("activity").hidden = !open;
+  el("dialog").classList.toggle("has-inspector", open);
+  el("activity-toggle").setAttribute("aria-expanded", String(open));
+}
+
+function showConnection(status) {
+  const label = el("connection");
+  label.dataset.status = status.online ? "online" : "offline";
+  label.textContent = status.online ? status.model : "Модель недоступна";
+  label.title = status.help || "Модель доступна";
+  el("model-banner").hidden = status.online;
+  el("model-hint").textContent = status.help || "";
+  if (status.workspace) el("workspace-path").textContent = status.workspace;
+}
+
+async function checkConnection() {
+  showConnection(await request("model"));
+}
+
 async function loadSessions() {
   const list = await request("sessions");
+  if (!list.length) {
+    el("sessions").replaceChildren(tag("p", "Диалогов пока нет"));
+    return;
+  }
   el("sessions").replaceChildren(...list.map(({id, title}) => {
     const control = button(title, () => openSession(id));
     control.title = title;
@@ -88,9 +113,14 @@ async function openSession(id) {
   state.runs = "";
   if (id) localStorage.setItem("session", id);
   else localStorage.removeItem("session");
-  el("session-id").textContent = id ? id : "Новая сессия";
-  el("timeline").replaceChildren();
-  el("messages").replaceChildren(tag("p", id ? "Загрузка истории…" : "С чего начнём работу над кодом?", "empty"));
+  el("session-id").textContent = "";
+  el("session-id").title = id || "";
+  el("welcome").hidden = Boolean(id);
+  document.querySelector(".conversation").classList.toggle("is-new", !id);
+  document.querySelector(".conversation-head").hidden = !id;
+  setActivity(Boolean(id) && matchMedia("(min-width: 1081px)").matches);
+  el("timeline").replaceChildren(tag("p", "События появятся после первого запроса.", "empty"));
+  el("messages").replaceChildren(...(id ? [tag("p", "Загружаем историю…", "empty")] : []));
   await fillView("dialog");
   await Promise.all([loadSessions(), loadSession()]);
 }
@@ -100,8 +130,12 @@ function entry(item) {
   const block = tag("details");
   const time = new Date(item.time).toLocaleTimeString("ru-RU", {hour12: false});
   const description = data.name || (data.server ? data.server + (data.tool ? "/" + data.tool : "") : "");
+  if (["model_request", "usage", "skills_discovered", "mcp_discovered"].includes(item.type)) {
+    block.classList.add("technical");
+  }
+  const result = item.type === "tool_result" || item.type === "mcp_result" ? data.result : null;
   block.append(tag("summary", [time, names[item.type] || item.type, description].filter(Boolean).join(" · ")),
-    tag("pre", JSON.stringify(item, null, 2)));
+    ...(result?.error ? [tag("p", result.error, "empty")] : []), tag("pre", JSON.stringify(item, null, 2)));
   return block;
 }
 
@@ -137,6 +171,7 @@ function renderRuns(runs) {
   const encoded = JSON.stringify(runs);
   if (encoded === state.runs) return;
   state.runs = encoded;
+  el("session-id").textContent = "Запросов · " + runs.length;
   const messages = [];
   for (const run of runs) {
     messages.push(message("Вы", run.task || "Запрос", true));
@@ -144,6 +179,7 @@ function renderRuns(runs) {
     else if (run.confirmation || run.plan) {
       const approval = run.confirmation;
       const block = message("Нужно подтверждение", approval ? approval.name : "Выполнение плана");
+      block.classList.add("approval");
       const actions = tag("div", undefined, "controls");
       const reason = tag("input");
       reason.placeholder = "Причина отказа";
@@ -168,9 +204,10 @@ function renderRuns(runs) {
   }
   if (messages.length) {
     const list = el("messages");
-    const following = list.scrollHeight - list.scrollTop - list.clientHeight < 25;
+    const viewport = list.parentElement;
+    const following = viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight < 25;
     list.replaceChildren(...messages);
-    if (following) list.scrollTop = list.scrollHeight;
+    if (following) viewport.scrollTop = viewport.scrollHeight;
   }
 }
 
@@ -185,6 +222,7 @@ async function loadSession() {
   const follow = el("timeline").scrollHeight - el("timeline").scrollTop - el("timeline").clientHeight < 30;
   if (data.event_total >= state.after) {
     const offset = data.event_total - data.events.length;
+    if (data.events.length && state.after === 0) el("timeline").replaceChildren();
     el("timeline").append(...data.events.slice(Math.max(0, state.after - offset)).map(entry));
     state.after = data.event_total;
   }
@@ -310,9 +348,11 @@ function table(headings, records) {
 
 async function loadReports() {
   const list = await request("reports");
-  if (!list.includes(state.report)) state.report = list[0] || "";
+  if (!list.includes(state.report)) state.report = list.find((value) => value === "evidence:ab-final") || list[0] || "";
+  const labels = {"evidence:ab-final": "Итоговый A/B", "evidence:update-final": "Проверка новой версии",
+    "evidence:ab": "Первый A/B", "evidence:update": "Первая проверка новой версии", "local:ab": "Мой A/B"};
   el("report-list").replaceChildren(...list.map((value) => {
-    const option = tag("option", value);
+    const option = tag("option", labels[value] || value);
     option.value = value;
     return option;
   }));
@@ -344,6 +384,25 @@ async function showReport() {
 
 for (const item of document.querySelectorAll("[data-view]")) item.addEventListener("click", () => task(() => fillView(item.dataset.view)));
 el("new-session").addEventListener("click", () => task(() => openSession(null)));
+el("connection").addEventListener("click", () => task(() => fillView("settings")));
+el("activity-toggle").addEventListener("click", () => setActivity(el("activity").hidden));
+el("activity-close").addEventListener("click", () => {
+  setActivity(false);
+  el("activity-toggle").focus();
+});
+el("all-events").addEventListener("change", (e) => el("timeline").classList.toggle("show-technical", e.target.checked));
+el("model-retry").addEventListener("click", (e) => task(checkConnection, e.currentTarget));
+for (const item of document.querySelectorAll("[data-prompt]")) item.addEventListener("click", () => {
+  el("prompt").value = item.dataset.prompt;
+  el("prompt").focus();
+  el("prompt").setSelectionRange(el("prompt").value.length, el("prompt").value.length);
+});
+el("prompt").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.isComposing) {
+    e.preventDefault();
+    el("prompt-form").requestSubmit();
+  }
+});
 el("prompt-form").addEventListener("submit", (e) => {
   e.preventDefault();
   if (state.pending) return;
@@ -361,14 +420,26 @@ el("prompt-form").addEventListener("submit", (e) => {
 });
 el("settings-form").addEventListener("submit", (e) => {
   e.preventDefault();
+  el("settings-feedback").textContent = "";
   task(async () => {
     await request("settings", {skills_enabled: el("skills-enabled").checked, disabled_skills: state.disabled,
       mcp_servers: JSON.parse(el("mcp-config").value), model: {name: el("model-name").value, base_url: el("model-base").value},
       mode: el("mode").value, market: {source: el("market-source").value, enabled: el("market-enabled").checked,
         auto_update: el("auto-update").checked}});
     await loadSettings();
+    el("settings-feedback").textContent = "Настройки сохранены";
+    await checkConnection();
   }, e.submitter);
 });
+el("model-test").addEventListener("click", (e) => task(async () => {
+  el("model-feedback").textContent = "Проверяем подключение…";
+  try {
+    const status = await request("model", {name: el("model-name").value.trim(), base_url: el("model-base").value.trim()});
+    el("model-feedback").textContent = status.online ? "Модель доступна · " + status.model : status.help;
+  } catch (error) {
+    el("model-feedback").textContent = error.message;
+  }
+}, e.currentTarget));
 el("probe").addEventListener("click", (e) => task(async () => {
   const data = await request("mcp", {});
   el("mcp-tools").replaceChildren(...Object.entries(data.tools).map(([name, item]) => row(name, item.description)),
@@ -411,13 +482,15 @@ async function poll() {
       }
     }
     state.jobs = latest;
-    el("connection").textContent = "Локально";
   } catch {
     el("connection").textContent = "Нет связи";
+    el("connection").dataset.status = "offline";
   } finally {
     state.poll = false;
   }
 }
 
 task(() => openSession(state.session));
+task(checkConnection);
 window.setInterval(poll, 800);
+window.setInterval(() => checkConnection().catch(() => {}), 15000);

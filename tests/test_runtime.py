@@ -9,7 +9,7 @@ import unittest
 
 from agent.executor import bash, find_bash
 from agent.journal import Conflict, snapshot
-from agent.model import DemoModel, FIXED_ORDER, demo_plan, response, tool_call
+from tests.model_fixture import FIXED_ORDER, WorkflowModel, fixture_plan, response, tool_call
 from agent.policy import Policy, PolicyError
 from agent.runtime import InjectedCrash, Runtime
 from agent.store import Store
@@ -68,14 +68,14 @@ class RuntimeTest(unittest.TestCase):
         return tool_call(call_id, "write_file", path=path, content=content)
 
     def test_full_control_project_real_bash_plan_three_tasks_resume_and_rollback(self):
-        runtime = self.run_agent(model=DemoModel(), plan=True)
+        runtime = self.run_agent(model=WorkflowModel(), plan=True)
         run_id = runtime.state["run_id"]
         self.assertEqual(runtime.state["status"], "awaiting_plan")
         self.assertEqual((self.root / "order.py").read_bytes(), self.original)
         self.assertEqual(runtime.state["used"]["side_effects"], 0)
         self.assertTrue(all(c["phase"] == "planning" and c["task_id"] is None for c in runtime.state["calls"].values()))
         used = copy.deepcopy(runtime.state["used"])
-        runtime = Runtime.load(self.store, run_id, DemoModel())
+        runtime = Runtime.load(self.store, run_id, WorkflowModel())
         runtime.decide_plan(True)
         self.assertEqual(runtime.state["used"], used)
         runtime.drive()
@@ -89,7 +89,7 @@ class RuntimeTest(unittest.TestCase):
         self.assertEqual((self.root / "test_order.py").read_bytes(), self.test_original)
         self.assertIn("discount_percent <= 100", runtime.diff())
         before_resume = copy.deepcopy(runtime.state["used"])
-        runtime = Runtime.load(self.store, run_id, DemoModel())
+        runtime = Runtime.load(self.store, run_id, WorkflowModel())
         runtime.drive()
         self.assertEqual(runtime.state["used"], before_resume)
         self.assertEqual(runtime.checklist().count("[x]"), 3)
@@ -367,9 +367,9 @@ class RuntimeTest(unittest.TestCase):
         self.assertEqual(runtime.state["used"]["result_bytes"], 36)
 
     def test_budget_survives_resume_approval_and_planning(self):
-        runtime = self.run_agent(model=DemoModel(), plan=True)
+        runtime = self.run_agent(model=WorkflowModel(), plan=True)
         used = copy.deepcopy(runtime.state["used"])
-        runtime = Runtime.load(self.store, runtime.state["run_id"], DemoModel())
+        runtime = Runtime.load(self.store, runtime.state["run_id"], WorkflowModel())
         self.assertEqual(runtime.state["used"], used)
         runtime.decide_plan(True)
         self.assertEqual(runtime.state["used"], used)
@@ -387,7 +387,7 @@ class RuntimeTest(unittest.TestCase):
     def test_plan_blocks_all_side_effects_before_approval(self):
         runtime = self.run_agent(response(self.write(), tool_call("bash", "Bash", command="pwd", cwd="."),
                                           tool_call("delete", "delete_file", path="order.py"),
-                                          tool_call("plan", "submit_plan", **demo_plan())), plan=True)
+                                          tool_call("plan", "submit_plan", **fixture_plan())), plan=True)
         self.assertEqual(runtime.state["status"], "awaiting_plan")
         self.assertEqual(runtime.state["used"]["side_effects"], 0)
         for name in ("write", "bash", "delete"):
@@ -395,23 +395,23 @@ class RuntimeTest(unittest.TestCase):
         self.assertEqual((self.root / "order.py").read_bytes(), self.original)
 
     def test_plan_approval_does_not_approve_safe_write(self):
-        runtime = self.run_agent(model=DemoModel(), mode="safe", plan=True)
+        runtime = self.run_agent(model=WorkflowModel(), mode="safe", plan=True)
         runtime.decide_plan(True)
         runtime.drive()
         self.assertEqual(runtime.state["status"], "awaiting_action")
         self.assertEqual((self.root / "order.py").read_bytes(), self.original)
 
     def test_reject_plan_allows_revised_plan(self):
-        runtime = self.run_agent(response(tool_call("plan", "submit_plan", **demo_plan())), plan=True)
+        runtime = self.run_agent(response(tool_call("plan", "submit_plan", **fixture_plan())), plan=True)
         runtime.decide_plan(False, "нужна другая стратегия")
-        runtime.model = ScriptModel(response(tool_call("revised", "submit_plan", **demo_plan())))
+        runtime.model = ScriptModel(response(tool_call("revised", "submit_plan", **fixture_plan())))
         runtime.drive()
         self.assertEqual(runtime.state["status"], "awaiting_plan")
         self.assertEqual(runtime.state["used"]["side_effects"], 0)
         self.assertIn("нужна другая стратегия", str(runtime.state["messages"]))
 
     def test_plan_invalid_dependencies_rejected(self):
-        plan = demo_plan()
+        plan = fixture_plan()
         plan["steps"][0]["dependencies"] = ["verify"]
         runtime = self.run_agent(response(tool_call("plan", "submit_plan", **plan)), plan=True)
         self.assertFalse(self.call(runtime, "plan")["result"]["ok"])
@@ -425,7 +425,7 @@ class RuntimeTest(unittest.TestCase):
         self.assertEqual(runtime.state["tasks"][0]["status"], "pending")
 
     def test_dependency_blocks_completion_of_later_task(self):
-        runtime = self.run_agent(response(tool_call("plan", "submit_plan", **demo_plan())), plan=True)
+        runtime = self.run_agent(response(tool_call("plan", "submit_plan", **fixture_plan())), plan=True)
         runtime.decide_plan(True)
         runtime.model = ScriptModel(response(tool_call("done", "complete_task", task_id="fix", evidence_call_id="plan")))
         runtime.drive()
@@ -433,12 +433,12 @@ class RuntimeTest(unittest.TestCase):
         self.assertEqual(runtime.current_task()["id"], "inspect")
 
     def test_completed_task_is_not_restarted_after_resume(self):
-        runtime = self.run_agent(model=DemoModel(), mode="safe", plan=True)
+        runtime = self.run_agent(model=WorkflowModel(), mode="safe", plan=True)
         runtime.decide_plan(True)
         runtime.drive()
         self.assertEqual(runtime.state["tasks"][0]["status"], "completed")
         before = copy.deepcopy(self.call(runtime, "inspect-read"))
-        runtime = Runtime.load(self.store, runtime.state["run_id"], DemoModel())
+        runtime = Runtime.load(self.store, runtime.state["run_id"], WorkflowModel())
         runtime.decide_action("fix-write", True)
         runtime.drive()
         self.assertEqual(self.call(runtime, "inspect-read"), before)
@@ -446,7 +446,7 @@ class RuntimeTest(unittest.TestCase):
         self.assertEqual(runtime.state["status"], "awaiting_action")
 
     def test_stale_file_evidence_rejected(self):
-        runtime = self.run_agent(response(tool_call("plan", "submit_plan", **demo_plan())), plan=True)
+        runtime = self.run_agent(response(tool_call("plan", "submit_plan", **fixture_plan())), plan=True)
         runtime.decide_plan(True)
         runtime.model = ScriptModel(response(tool_call("read", "read_file", path="order.py")))
         runtime.drive()

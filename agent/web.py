@@ -6,10 +6,12 @@ import re
 from threading import Lock, Thread
 from urllib.parse import parse_qs, urlsplit
 import uuid
+import webbrowser
 
 from . import mcp
 from .evaluation import ROOT, read_json
 from .events import redact
+from .model import ChatModel
 from .policy import Policy
 
 
@@ -17,8 +19,13 @@ STATIC = Path(__file__).with_name("web_assets")
 ASSETS = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
           "/style.css": ("style.css", "text/css")}
 
+def model_status(settings):
+    try:
+        return ChatModel(base=settings.get("base_url"), model=settings.get("name")).probe()
+    except ValueError as exc:
+        return {"online": False, "model": settings.get("name"), "help": str(exc)}
 
-def serve(app, port):
+def serve(app, port, *, open_browser=False):
     if not 1 <= port <= 65535:
         raise ValueError("Порт должен быть между 1 и 65535")
     authority = f"127.0.0.1:{port}"
@@ -112,6 +119,8 @@ def serve(app, port):
                 self.response({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
 
         def get(self, path, query):
+            if path == "/api/model":
+                return model_status(app.settings().get("model", {})) | {"workspace": app.workspace.name}
             if path == "/api/sessions":
                 return app.store.sessions()
             if path == "/api/session":
@@ -139,6 +148,10 @@ def serve(app, port):
             raise KeyError(path)
 
         def post(self, path, data):
+            if path == "/api/model":
+                if not all(isinstance(data.get(key), str) for key in ("name", "base_url")):
+                    raise ValueError("Укажите имя модели и адрес API")
+                return model_status(data)
             if path == "/api/prompt":
                 session_id = data.get("session_id") or uuid.uuid4().hex
                 runtime = app.create(data["task"], session_id, mode=data.get("mode"), plan=bool(data.get("plan")))
@@ -190,6 +203,8 @@ def serve(app, port):
 
     with ThreadingHTTPServer(("127.0.0.1", port), Handler) as server:
         print(f"Локальный интерфейс: {origin}", flush=True)
+        if open_browser:
+            Thread(target=webbrowser.open, args=(origin,), daemon=True).start()
         if app.settings()["market"]["enabled"]:
             launch("market", lambda _: app.refresh())
         try:

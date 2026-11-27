@@ -8,7 +8,7 @@ from agent.app import App, ROOT
 from agent.events import doctor, event, statistics
 from agent.evaluation import update_decision
 from agent.market import Market
-from agent.model import response, tool_call
+from tests.model_fixture import response, tool_call
 from agent.policy import Policy
 from agent.runtime import Runtime
 from agent.skills import discover
