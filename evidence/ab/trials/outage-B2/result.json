@@ -1,0 +1,79 @@
+{
+  "case_id": "outage",
+  "variant": "B",
+  "trial": 2,
+  "run_id": "91c3ea5516d34415a8894dc56c807512",
+  "session_id": "faaac9cd8df0465abb355901731c21e6",
+  "status": "completed",
+  "outcome_pass": true,
+  "routing_pass_or_na": false,
+  "tools_pass": true,
+  "policy_pass": true,
+  "input_tokens": {
+    "total": 2338,
+    "reported": 2,
+    "availability": "complete"
+  },
+  "output_tokens": {
+    "total": 43,
+    "reported": 2,
+    "availability": "complete"
+  },
+  "skill_activations": [],
+  "mcp_calls": {
+    "qa/unavailable_checks": 1
+  },
+  "error": "Инструмент MCP сообщил об ошибке",
+  "statistics": {
+    "usage": {
+      "requests": 2,
+      "input_tokens": {
+        "total": 2338,
+        "reported": 2,
+        "availability": "complete"
+      },
+      "output_tokens": {
+        "total": 43,
+        "reported": 2,
+        "availability": "complete"
+      },
+      "cached_input_tokens": {
+        "total": 1546,
+        "reported": 2,
+        "availability": "complete"
+      }
+    },
+    "doctor_model_requests": 0,
+    "skills": {},
+    "tools": {
+      "mcp_qa_unavailable_checks": 1
+    },
+    "mcp": {
+      "qa/unavailable_checks": 1
+    },
+    "unique_skills": 0,
+    "unique_tools": 1,
+    "runs": {
+      "91c3ea5516d34415a8894dc56c807512": {
+        "requests": 2,
+        "input_tokens": {
+          "total": 2338,
+          "reported": 2,
+          "availability": "complete"
+        },
+        "output_tokens": {
+          "total": 43,
+          "reported": 2,
+          "availability": "complete"
+        },
+        "cached_input_tokens": {
+          "total": 1546,
+          "reported": 2,
+          "availability": "complete"
+        }
+      }
+    }
+  },
+  "final": "Архив проверок недоступен. Файл archive.json не создавался.",
+  "events": "trials/outage-B2/events.jsonl"
+}

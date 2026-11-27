@@ -1,0 +1,20 @@
+{
+  "name": "order-skills",
+  "revision": "v2",
+  "skills": [
+    {
+      "name": "check-report",
+      "description": "Использовать при подготовке файла со сводкой результатов QA из реестра проверок учебного проекта.",
+      "version": "2.0.0",
+      "path": "packages/check-report/SKILL.md",
+      "sha256": "0b9275945b6ad9280cab1f91653f4a8cc39c25449af411efbd4ba3292c5144d3"
+    },
+    {
+      "name": "python-checklist",
+      "description": "Использовать для составления чеклиста приёмки нового Python-модуля до реализации.",
+      "version": "1.0.0",
+      "path": "packages/python-checklist/SKILL.md",
+      "sha256": "de06ea55f9e2e12f7077dac5bb5f067759312d445b1354bcec82c4f37b72dd34"
+    }
+  ]
+}

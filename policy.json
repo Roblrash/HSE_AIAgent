@@ -5,6 +5,7 @@
   },
   "directories": {"allow": ["."], "deny": ["private"]},
   "protected_files": ["test_order.py"],
+  "extensions": {"skills": true, "mcp": true, "market": true},
   "bash": {"timeout_seconds": 10, "max_output_bytes": 16384},
   "budget": {"model_requests": 40, "tool_calls": 100, "side_effects": 20, "result_bytes": 262144}
 }

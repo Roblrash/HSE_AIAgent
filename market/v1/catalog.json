@@ -1,0 +1,13 @@
+{
+  "name": "order-skills",
+  "revision": "v1",
+  "skills": [
+    {
+      "name": "check-report",
+      "description": "Использовать при подготовке файла со сводкой результатов QA из реестра проверок учебного проекта.",
+      "version": "1.0.0",
+      "path": "packages/check-report/SKILL.md",
+      "sha256": "f1e8ac52a0283fc3a4d814a1fabdc8f0932a3c3cab3716329e0ed9912892b478"
+    }
+  ]
+}

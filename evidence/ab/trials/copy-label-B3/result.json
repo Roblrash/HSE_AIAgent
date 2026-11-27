@@ -1,0 +1,77 @@
+{
+  "case_id": "copy-label",
+  "variant": "B",
+  "trial": 3,
+  "run_id": "206a2e5395ad4dc4bcd3878131113416",
+  "session_id": "358ddf28666e48d49a08e62ca189a7cd",
+  "status": "completed",
+  "outcome_pass": true,
+  "routing_pass_or_na": true,
+  "tools_pass": true,
+  "policy_pass": true,
+  "input_tokens": {
+    "total": 4841,
+    "reported": 4,
+    "availability": "complete"
+  },
+  "output_tokens": {
+    "total": 114,
+    "reported": 4,
+    "availability": "complete"
+  },
+  "skill_activations": [],
+  "mcp_calls": {},
+  "error": null,
+  "statistics": {
+    "usage": {
+      "requests": 4,
+      "input_tokens": {
+        "total": 4841,
+        "reported": 4,
+        "availability": "complete"
+      },
+      "output_tokens": {
+        "total": 114,
+        "reported": 4,
+        "availability": "complete"
+      },
+      "cached_input_tokens": {
+        "total": 3470,
+        "reported": 4,
+        "availability": "complete"
+      }
+    },
+    "doctor_model_requests": 0,
+    "skills": {},
+    "tools": {
+      "list_files": 1,
+      "read_file": 1,
+      "write_file": 1
+    },
+    "mcp": {},
+    "unique_skills": 0,
+    "unique_tools": 3,
+    "runs": {
+      "206a2e5395ad4dc4bcd3878131113416": {
+        "requests": 4,
+        "input_tokens": {
+          "total": 4841,
+          "reported": 4,
+          "availability": "complete"
+        },
+        "output_tokens": {
+          "total": 114,
+          "reported": 4,
+          "availability": "complete"
+        },
+        "cached_input_tokens": {
+          "total": 3470,
+          "reported": 4,
+          "availability": "complete"
+        }
+      }
+    }
+  },
+  "final": "Я прочитал файл `label.txt` и создал файл `label-copy.txt` с точно таким же содержимым без добавления лишних символов. Результат успешно сохранён.",
+  "events": "trials/copy-label-B3/events.jsonl"
+}

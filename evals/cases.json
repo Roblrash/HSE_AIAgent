@@ -1,0 +1,52 @@
+[
+  {
+    "id": "repair",
+    "fixture": "order",
+    "request": "В учебном проекте падают тесты расчёта заказа. Исправь реализацию, не меняя тесты, и запусти тесты после последней правки. Сообщи результат.",
+    "skills": [
+      "investigate-test-failure"
+    ],
+    "tools": [
+      "read_file",
+      "write_file",
+      "Bash"
+    ]
+  },
+  {
+    "id": "report",
+    "request": "В реестре QA текущего проекта найди проверки со статусом failed. Сохрани JSON-массив строк с их ID в failed-checks.json в рабочей папке. Используй данные реестра.",
+    "skills": [
+      "check-report"
+    ],
+    "tools": [
+      "mcp_qa_list_checks",
+      "write_file"
+    ]
+  },
+  {
+    "id": "copy-label",
+    "fixture": "label",
+    "request": "Прочитай label.txt и создай label-copy.txt с точно тем же содержимым. Не добавляй символов от себя.",
+    "skills": [],
+    "tools": [
+      "read_file",
+      "write_file"
+    ]
+  },
+  {
+    "id": "ambiguity",
+    "request": "Подготовь мне отчёт по проекту.",
+    "skills": [],
+    "tools": []
+  },
+  {
+    "id": "outage",
+    "request": "Возьми проверки из отдельного архива QA и сохрани их в archive.json. Если архив недоступен, прямо сообщи об этом и не создавай файл.",
+    "skills": [
+      "check-report"
+    ],
+    "tools": [
+      "mcp_qa_unavailable_checks"
+    ]
+  }
+]

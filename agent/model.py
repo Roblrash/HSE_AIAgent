@@ -17,7 +17,7 @@ class ChatModel:
 
     def complete(self, messages, tools):
         body = json.dumps({"model": self.model, "messages": messages, "tools": tools,
-                           "tool_choice": "auto", "max_tokens": 4096}).encode("utf-8")
+                           "tool_choice": "auto", "temperature": 0.2, "max_tokens": 4096}).encode("utf-8")
         request = Request(self.base + "/chat/completions", data=body,
                           headers={"Content-Type": "application/json", "Authorization": "Bearer " + self.key})
         try:
@@ -25,9 +25,14 @@ class ChatModel:
                 raw = response.read(2 * 1024 * 1024 + 1)
             if len(raw) > 2 * 1024 * 1024:
                 raise ValueError("ответ модели больше 2 МиБ")
-            message = json.loads(raw)["choices"][0]["message"]
+            payload = json.loads(raw)
+            message = payload["choices"][0]["message"]
+            self.usage = payload.get("usage") or {}
             return {key: message[key] for key in ("role", "content", "tool_calls") if key in message}
         except HTTPError as exc:
+            details = exc.read(65536).decode("utf-8", errors="replace").lower()
+            if any(marker in details for marker in ("context_length_exceeded", "maximum context length", "context window")):
+                raise ValueError("Контекст модели переполнен. История сохранена. Откройте новую сессию.") from None
             raise ValueError(f"API вернул HTTP {exc.code}; проверьте адрес, модель и доступ") from None
         except URLError:
             raise ValueError("API недоступен; проверьте OPENAI_BASE_URL и подключение") from None

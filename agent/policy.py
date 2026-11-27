@@ -124,6 +124,15 @@ class Policy:
         else:
             raise PolicyError("Для этой программы не определена безопасная грамматика аргументов")
 
+    def check_extension(self, kind, mode, phase, *, writes=False):
+        if self.config.get("extensions", {}).get(kind) is not True:
+            raise PolicyError(f"Расширение {kind} запрещено policy")
+        if mode not in {"safe", "auto"}:
+            raise PolicyError("Недопустимый режим исполнения")
+        if writes and phase == "planning":
+            raise PolicyError("До утверждения плана установка запрещена")
+        return writes and mode == "safe"
+
     def check(self, name, args, mode, phase):
         if name not in SCHEMAS:
             raise ValidationError(f"Неизвестный инструмент: {name}")

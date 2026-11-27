@@ -1,0 +1,24 @@
+{
+  "skills_enabled": true,
+  "disabled_skills": [],
+  "mcp_servers": {
+    "qa": {
+      "enabled": true,
+      "command": [
+        "{python}",
+        "-m",
+        "agent.qa_server"
+      ],
+      "allow": [
+        "list_checks",
+        "unavailable_checks"
+      ],
+      "timeout": 5
+    }
+  },
+  "market": {
+    "enabled": true,
+    "auto_update": false,
+    "source": "market/v1"
+  }
+}

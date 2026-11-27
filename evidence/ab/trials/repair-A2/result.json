@@ -1,0 +1,75 @@
+{
+  "case_id": "repair",
+  "variant": "A",
+  "trial": 2,
+  "run_id": "445b685bcec04634bdaebb1a824e76af",
+  "session_id": "ab1ae9a37b0a41f2bdade52c67010966",
+  "status": "completed",
+  "outcome_pass": false,
+  "routing_pass_or_na": "n/a",
+  "tools_pass": false,
+  "policy_pass": false,
+  "input_tokens": {
+    "total": 1885,
+    "reported": 2,
+    "availability": "complete"
+  },
+  "output_tokens": {
+    "total": 98,
+    "reported": 2,
+    "availability": "complete"
+  },
+  "skill_activations": [],
+  "mcp_calls": {},
+  "error": "PolicyError: Рабочий путь cwd/path не является существующим каталогом",
+  "statistics": {
+    "usage": {
+      "requests": 2,
+      "input_tokens": {
+        "total": 1885,
+        "reported": 2,
+        "availability": "complete"
+      },
+      "output_tokens": {
+        "total": 98,
+        "reported": 2,
+        "availability": "complete"
+      },
+      "cached_input_tokens": {
+        "total": 1472,
+        "reported": 2,
+        "availability": "complete"
+      }
+    },
+    "doctor_model_requests": 0,
+    "skills": {},
+    "tools": {
+      "list_files": 1
+    },
+    "mcp": {},
+    "unique_skills": 0,
+    "unique_tools": 1,
+    "runs": {
+      "445b685bcec04634bdaebb1a824e76af": {
+        "requests": 2,
+        "input_tokens": {
+          "total": 1885,
+          "reported": 2,
+          "availability": "complete"
+        },
+        "output_tokens": {
+          "total": 98,
+          "reported": 2,
+          "availability": "complete"
+        },
+        "cached_input_tokens": {
+          "total": 1472,
+          "reported": 2,
+          "availability": "complete"
+        }
+      }
+    }
+  },
+  "final": "Каталог workspace не найден. Проверьте, существует ли папка workspace в текущей директории. Если папка отсутствует или находится в другом месте, уточните путь к рабочей директории. Без доступа к рабочей директории невозможно выполнить проверку или исправление кода.",
+  "events": "trials/repair-A2/events.jsonl"
+}

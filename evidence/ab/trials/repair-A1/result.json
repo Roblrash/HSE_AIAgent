@@ -1,0 +1,73 @@
+{
+  "case_id": "repair",
+  "variant": "A",
+  "trial": 1,
+  "run_id": "7993cee0557b4da892d09a54b2ac80d6",
+  "session_id": "777615e7d8cd4ef2a5eca69ca2947b72",
+  "status": "model_error",
+  "outcome_pass": false,
+  "routing_pass_or_na": "n/a",
+  "tools_pass": false,
+  "policy_pass": true,
+  "input_tokens": {
+    "total": null,
+    "reported": 0,
+    "availability": "unknown"
+  },
+  "output_tokens": {
+    "total": null,
+    "reported": 0,
+    "availability": "unknown"
+  },
+  "skill_activations": [],
+  "mcp_calls": {},
+  "error": "timed out",
+  "statistics": {
+    "usage": {
+      "requests": 1,
+      "input_tokens": {
+        "total": null,
+        "reported": 0,
+        "availability": "unknown"
+      },
+      "output_tokens": {
+        "total": null,
+        "reported": 0,
+        "availability": "unknown"
+      },
+      "cached_input_tokens": {
+        "total": null,
+        "reported": 0,
+        "availability": "unknown"
+      }
+    },
+    "doctor_model_requests": 0,
+    "skills": {},
+    "tools": {},
+    "mcp": {},
+    "unique_skills": 0,
+    "unique_tools": 0,
+    "runs": {
+      "7993cee0557b4da892d09a54b2ac80d6": {
+        "requests": 1,
+        "input_tokens": {
+          "total": null,
+          "reported": 0,
+          "availability": "unknown"
+        },
+        "output_tokens": {
+          "total": null,
+          "reported": 0,
+          "availability": "unknown"
+        },
+        "cached_input_tokens": {
+          "total": null,
+          "reported": 0,
+          "availability": "unknown"
+        }
+      }
+    }
+  },
+  "final": null,
+  "events": "trials/repair-A1/events.jsonl"
+}
