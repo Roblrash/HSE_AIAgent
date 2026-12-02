@@ -11,6 +11,7 @@ class PolicyError(ValueError):
 
 
 SIDE_EFFECTS = {"write_file", "delete_file", "Bash"}
+UNITTEST_ARGUMENTS = {("-B", "-m", "unittest"), ("-B", "-m", "unittest", "-v")}
 DEFAULT_LIMITS = {"model_requests": 40, "tool_calls": 100, "side_effects": 20, "result_bytes": 262144}
 
 
@@ -105,12 +106,14 @@ class Policy:
         if command in rules["deny"]:
             raise PolicyError("Команда явно запрещена")
         if command not in rules["allow"]:
-            raise PolicyError("Команда не разрешена явно: требуется точное совпадение")
+            allowed = [item for item in rules["allow"] if item not in rules["deny"]]
+            suffix = " Разрешённые команды: " + ", ".join(allowed) if allowed else ""
+            raise PolicyError("Команда не разрешена явно: требуется точное совпадение." + suffix)
         if not re.fullmatch(r"[A-Za-z0-9_-]+(?: [A-Za-z0-9_-]+)*", command):
             raise PolicyError("Разрешены только простые команды без конструкций Bash и путей в аргументах")
         words = command.split(" ")
         if words[0] in {"python", "python3"}:
-            if words[1:] not in (["-B", "-m", "unittest", "-v"], ["-B", "-m", "unittest"]):
+            if tuple(words[1:]) not in UNITTEST_ARGUMENTS:
                 raise PolicyError("Python разрешён только для unittest без аргументов с путями или кодом")
         elif words[0] == "pwd":
             if len(words) != 1:

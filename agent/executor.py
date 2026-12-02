@@ -4,10 +4,11 @@ from pathlib import Path
 import shutil
 import signal
 import subprocess
+import sys
 import threading
 
 from .journal import atomic_write
-from .policy import PolicyError
+from .policy import PolicyError, UNITTEST_ARGUMENTS
 
 
 def find_bash():
@@ -32,7 +33,12 @@ def find_bash():
 def bash(command, cwd, timeout, cap):
     env = {key: os.environ[key] for key in ("PATH", "SYSTEMROOT", "WINDIR", "TEMP", "TMP", "HOME") if key in os.environ}
     env.update({"PYTHONDONTWRITEBYTECODE": "1", "PYTHONIOENCODING": "utf-8", "LC_ALL": "C.UTF-8"})
-    proc = subprocess.Popen([find_bash(), "--noprofile", "--norc", "-c", command], cwd=cwd,
+    interpreter, *arguments = command.split(" ")
+    if interpreter in {"python", "python3"} and tuple(arguments) in UNITTEST_ARGUMENTS:
+        invocation = ['exec "$@"', "unittest", sys.executable, *arguments]
+    else:
+        invocation = [command]
+    proc = subprocess.Popen([find_bash(), "--noprofile", "--norc", "-c", *invocation], cwd=cwd,
                             env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                             start_new_session=os.name != "nt")
     buffers = {"stdout": bytearray(), "stderr": bytearray()}

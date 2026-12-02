@@ -12,6 +12,9 @@ LOAD_SKILL = {"type": "function", "function": {"name": "load_skill",
     "description": "Загружает полный SKILL.md по имени из каталога при подходящей задаче.",
     "parameters": {"type": "object", "properties": {"name": {"type": "string"}},
                    "required": ["name"], "additionalProperties": False}}}
+SKIP_SKILL = {"type": "function", "function": {"name": "skip_skill",
+    "description": "Продолжить без скилла, когда ни один не подходит или данных для выбора не хватает.",
+    "parameters": {"type": "object", "properties": {}, "additionalProperties": False}}}
 
 
 def parse_skill(name, text):

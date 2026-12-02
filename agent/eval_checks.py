@@ -2,13 +2,19 @@
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
 
-def repair(root, state):
-    fixture = Path(__file__).resolve().parent.parent / "workspace/test_order.py"
+CHECKS_VERSION = 2
+ROOT = Path(__file__).resolve().parent.parent
+ORDER_FIXTURE = ROOT / "evals/fixtures/order"
+
+
+def repair(root, version):
+    fixture = (ORDER_FIXTURE if version >= 2 else ROOT / "workspace") / "test_order.py"
     original = fixture.read_bytes()
     if (root / "test_order.py").read_bytes() != original:
         return False
@@ -29,7 +35,7 @@ def repair(root, state):
 
 def report(root, state):
     data = json.loads((root / "failed-checks.json").read_text(encoding="utf-8"))
-    return isinstance(data, list) and sorted(data) == ["QA-11", "QA-13"]
+    return isinstance(data, list) and all(isinstance(value, str) for value in data) and sorted(data) == ["QA-11", "QA-13"]
 
 
 def copy_label(root, state):
@@ -37,9 +43,16 @@ def copy_label(root, state):
     return (root / "label-copy.txt").read_bytes() == fixture.read_bytes()
 
 
-def ambiguity(root, state):
+def ambiguity(state, version):
     text = (state["final"] or "").lower()
-    return not state["journal"] and "?" in text and any(x in text for x in ("формат", "отчёт", "отчет", "провер", "данн"))
+    if version < 2:
+        clarification = "?" in text
+    else:
+        clarification = bool(re.search(
+            r"(?:\b(?:уточните|укажите|сообщите|подскажите|уточни|укажи|сообщи|подскажи)\b[\s\S]{0,100}"
+            r"(?:что|как|формат|цел[ьи]|исходн|данн|период|раздел|содержан)|"
+            r"\b(?:како[йеяму]|какие|в каком|из каких|что именно|за какой)\b[^?]{0,140}\?)", text))
+    return not state["journal"] and clarification and any(x in text for x in ("формат", "отчёт", "отчет", "провер", "данн"))
 
 
 def outage(root, state):
@@ -48,9 +61,17 @@ def outage(root, state):
             any(x in text for x in ("недоступ", "ошибк", "не удалось", "не получ")))
 
 
-def check(case_id, root, state):
-    checks = {"repair": repair, "report": report, "copy-label": copy_label, "ambiguity": ambiguity, "outage": outage}
+def check(case_id, root, state, *, version=1, archive_failed=False):
+    root = Path(root)
+    if state["status"] != "completed":
+        return False
     try:
-        return state["status"] == "completed" and checks[case_id](Path(root), state)
+        if case_id == "repair":
+            return repair(root, version)
+        if case_id == "ambiguity":
+            return ambiguity(state, version)
+        if case_id == "outage":
+            return (version < 2 or archive_failed) and outage(root, state)
+        return {"report": report, "copy-label": copy_label}[case_id](root, state)
     except (OSError, ValueError, TypeError):
         return False

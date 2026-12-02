@@ -5,6 +5,7 @@ const state = { session: localStorage.getItem("session"), view: "dialog", after:
   report: "", pending: false, jobs: {}, poll: false, paint: 0 };
 const names = {
   run_started: "Запуск", run_completed: "Ответ", skills_discovered: "Каталог скиллов", skill_loaded: "Скилл",
+  skill_selection: "Выбор скилла",
   skill_error: "Ошибка скилла", tool_call: "Вызов", tool_result: "Результат", tool_denied: "Запрет policy",
   mcp_discovered: "Инструмент MCP", mcp_call: "Вызов MCP", mcp_result: "Результат MCP", mcp_error: "Ошибка MCP",
   model_request: "Запрос модели", usage: "Токены", error: "Ошибка",
@@ -348,11 +349,16 @@ function table(headings, records) {
 
 async function loadReports() {
   const list = await request("reports");
-  if (!list.includes(state.report)) state.report = list.find((value) => value === "evidence:ab-final") || list[0] || "";
+  if (!list.includes(state.report)) state.report = list.find((value) => /^local:ab(?:-\db)?-v\d+$/.test(value))
+    || list.find((value) => value.startsWith("local:"))
+    || list.find((value) => value === "evidence:ab-final") || list[0] || "";
   const labels = {"evidence:ab-final": "Итоговый A/B", "evidence:update-final": "Проверка новой версии",
-    "evidence:ab": "Первый A/B", "evidence:update": "Первая проверка новой версии", "local:ab": "Мой A/B"};
+    "evidence:ab": "Первый A/B", "evidence:update": "Первая проверка новой версии"};
   el("report-list").replaceChildren(...list.map((value) => {
-    const option = tag("option", labels[value] || value);
+    const local = value.match(/^local:ab(?:-(\db))?(?:-v(\d+))?$/);
+    const option = tag("option", local
+      ? ["Мой A/B", local[1] ? "Qwen " + local[1].toUpperCase() : null, "v" + (local[2] || "1")].filter(Boolean).join(" · ")
+      : labels[value] || value);
     option.value = value;
     return option;
   }));
@@ -362,24 +368,36 @@ async function loadReports() {
 
 async function showReport() {
   el("trial-content").replaceChildren();
-  if (!state.report) {
+  const report = state.report;
+  if (!report) {
     el("report-content").replaceChildren(tag("p", "Отчётов пока нет.", "empty"));
     return;
   }
-  const data = await request(query("report", {id: state.report}));
+  const data = await request(query("report", {id: report}));
+  if (report !== state.report) return;
   const scenarios = Object.entries(data.scenarios).flatMap(([name, variants]) =>
     Object.entries(variants).map(([v, info]) => [name, v, info.passed + " / " + info.trials,
       info.routing_errors, info.tool_failures, info.usage_complete + " / " + info.trials]));
   const trials = data.trials.map((r) => [r.case_id, r.variant + r.trial, r.outcome_pass ? "Да" : "Нет",
     r.routing_pass_or_na === "n/a" ? "—" : r.routing_pass_or_na ? "Да" : "Нет",
-    tokens(r.input_tokens), tokens(r.output_tokens), count(r.mcp_calls), r.error || "—", button("События", async () => {
-      const result = await request(query("report", {id: state.report, trial: r.case_id + "-" + r.variant + r.trial}));
+    r.tools_pass ? "Да" : "Нет", r.policy_pass ? "Да" : "Нет",
+    tokens(r.input_tokens), tokens(r.output_tokens), count(r.mcp_calls),
+    r.case_id === "outage" && r.outcome_pass && r.tools_pass && r.error === "Инструмент MCP сообщил об ошибке"
+      ? "Ожидаемый сбой MCP" : r.error || "—", button("События", async () => {
+      const result = await request(query("report", {id: report, trial: r.case_id + "-" + r.variant + r.trial}));
+      if (report !== state.report) return;
       el("trial-content").replaceChildren(tag("h2", r.run_id), ...result.map(entry));
       el("trial-content").scrollIntoView({block: "start"});
     })]);
+  const expected = data.configuration.cases.length * Object.keys(data.configuration.variants).length *
+    data.configuration.trials_per_variant;
+  const version = data.configuration.series_version ?? data.configuration.checks_version ?? 1;
   el("report-content").replaceChildren(tag("h2", data.configuration.model),
+    tag("p", "Серия v" + version +
+      " · Сохранено попыток " + data.trials.length + " из " + expected, "empty"),
+    tag("p", "Файл или ответ может пройти проверку, даже если модель сначала предложила запрещённую команду.", "empty"),
     table(["Сценарий", "Версия", "Успех", "Ошибки выбора", "Ошибки действий", "Полный usage"], scenarios),
-    table(["Сценарий", "Попытка", "Результат", "Скилл", "Вход", "Выход", "MCP", "Ошибка", "Журнал"], trials));
+    table(["Сценарий", "Попытка", "Файл или ответ", "Скилл", "Действия", "Правила", "Вход", "Выход", "MCP", "Событие прогона", "Журнал"], trials));
 }
 
 for (const item of document.querySelectorAll("[data-view]")) item.addEventListener("click", () => task(() => fillView(item.dataset.view)));
@@ -467,16 +485,21 @@ async function poll() {
     for (const name of ["eval", "market", "session:" + state.session]) {
       const job = latest[name];
       if (!job) continue;
-      if (job.error && state.jobs[name]?.error !== job.error) showError(job.error);
+      const previous = state.jobs[name];
+      const changed = previous?.id !== job.id || previous?.status !== job.status;
+      if (job.error && changed) showError(job.error);
       if (name === "eval") {
         el("eval-status").textContent = job.error || job.progress || (job.status === "running" ? "Подготовка запуска…" : "Готово");
         el("eval-run").disabled = job.status === "running";
-        if (state.view === "eval" && job.status === "done" && state.jobs[name]?.status !== "done") await loadReports();
+        if (state.view === "eval" && job.status === "done" && changed) {
+          state.report = "";
+          await loadReports();
+        }
       }
       if (name === "market") {
         el("market-refresh").disabled = job.status === "running";
         if (state.view === "settings") {
-          if (job.status === "running" || state.jobs[name]?.status === "running") renderMarket(await request("settings"));
+          if (job.status === "running" || changed) renderMarket(await request("settings"));
           if (job.status === "running") el("market-status").textContent += " · Проверка выполняется";
         }
       }

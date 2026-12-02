@@ -5,7 +5,7 @@ from urllib.parse import urlsplit
 import uuid
 
 from . import mcp
-from .evaluation import CONFIG, POLICY, ROOT, read_json, run_eval, save_json, update_decision
+from .evaluation import CONFIG, POLICY, ROOT, SERIES_VERSION, read_json, run_eval, save_json, update_decision
 from .events import doctor, statistics
 from .market import Market
 from .model import ChatModel
@@ -96,9 +96,11 @@ class App:
         return accepted, reason, key
 
     def evaluation(self, progress=lambda _: None):
-        settings = self.settings()
-        return run_eval(self.store.directory / "reports" / "ab", self.store.directory / "eval-state" / "ab",
-                        progress=progress, model=self.model(settings))
+        model = self.model()
+        key = "ab-" + model.model.rsplit(":", 1)[1] if model.native_ollama else "ab"
+        key += f"-v{SERIES_VERSION}"
+        return run_eval(self.store.directory / "reports" / key, self.store.directory / "eval-state" / key,
+                        progress=progress, model=model)
 
     def create(self, task, session_id=None, *, mode=None, plan=False, model=None):
         if not isinstance(task, str) or not task.strip():

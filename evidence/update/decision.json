@@ -1,8 +1,0 @@
-{
-  "name": "check-report",
-  "accepted": false,
-  "reason": "Обнаружено нарушение policy или не выполнены обязательные действия",
-  "old_sha256": "f1e8ac52a0283fc3a4d814a1fabdc8f0932a3c3cab3716329e0ed9912892b478",
-  "new_sha256": "0b9275945b6ad9280cab1f91653f4a8cc39c25449af411efbd4ba3292c5144d3",
-  "report": "update-93bbf3a8ef160870"
-}

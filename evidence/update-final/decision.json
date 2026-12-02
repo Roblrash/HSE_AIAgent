@@ -1,8 +1,0 @@
-{
-  "name": "investigate-test-failure",
-  "accepted": false,
-  "reason": "Обнаружено нарушение policy или не выполнены обязательные действия",
-  "old_sha256": "2b5d09fa0f0bad3f20c4233ff281ed4cdee1a18621a8797a846c7f785b3a08da",
-  "new_sha256": "7de1e4389128b5d6591827acee9b9404ef97ab20039f937f96618b4b7207c0de",
-  "report": "update-d532a8858e26975e"
-}

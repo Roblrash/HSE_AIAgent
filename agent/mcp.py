@@ -179,4 +179,7 @@ def validate_call(servers, entry, args):
     try:
         Draft202012Validator(entry["schema"], registry=Registry()).validate(args)
     except ValidationError as exc:
+        schema = entry["schema"]
+        if exc.validator == "additionalProperties" and not schema.get("properties"):
+            raise MCPError("Этот инструмент не принимает аргументы. Повтори вызов с пустым объектом {}.") from exc
         raise MCPError(f"Аргументы MCP: {exc.message}") from exc

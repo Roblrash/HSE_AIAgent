@@ -23,6 +23,7 @@ CASES = ROOT / "evals/cases.json"
 CONFIG = ROOT / "agent-settings.json"
 POLICY = ROOT / "policy.json"
 TRIES = 3
+SERIES_VERSION = 8
 
 
 def read_json(path):
@@ -57,15 +58,19 @@ def metadata(model, variants, cases, servers, policy_file):
     base = urlsplit(model.base)
     if base.username or base.password or base.query or base.fragment:
         raise ValueError("Адрес API в eval должен быть без учётных данных и query")
-    inputs = [CASES, POLICY, policy_file, ROOT / "agent/qa_server.py", ROOT / "agent/eval_checks.py"]
-    inputs += sorted((ROOT / "workspace").glob("*.py"))
+    inputs = [CASES, POLICY, policy_file, ROOT / "agent/qa_server.py", ROOT / "agent/eval_checks.py",
+              ROOT / "agent/executor.py", ROOT / "agent/model.py", ROOT / "agent/runtime.py"]
+    inputs += sorted(eval_checks.ORDER_FIXTURE.glob("*.py"))
     inputs += [ROOT / "evals/fixtures/label/label.txt"]
     return {"model": model.model, "model_revision": os.environ.get("AGENT_MODEL_REVISION"),
-            "endpoint": model.base, "temperature": 0.2, "max_output_tokens": 4096,
+            "endpoint": model.base, "temperature": model.temperature, "max_output_tokens": model.max_output_tokens,
+            **({"ollama": {"api": "/api/chat", "think": False, "truncate": False, "shift": False, "keep_alive": "5m"}}
+               if model.native_ollama else {}),
             "context_limit": getattr(model, "context_limit", None), "request_timeout_seconds": 60,
             "mode": "auto", "python": sys.version.split()[0], "cases": [c["id"] for c in cases],
             "dependencies": {name: importlib.metadata.version(name) for name in ("PyYAML", "jsonschema")},
-            "trials_per_variant": TRIES, "mcp": servers,
+            "trials_per_variant": TRIES, "checks_version": eval_checks.CHECKS_VERSION,
+            "series_version": SERIES_VERSION, "mcp": servers,
             "inputs": {str(p.relative_to(ROOT) if p.is_relative_to(ROOT) else p.name): fingerprint(p) for p in inputs},
             "variants": {name: None if skills is None else {k: x["sha256"] for k, x in skills.items()}
                          for name, skills in variants.items()}}
@@ -75,7 +80,7 @@ def prepare(case, path):
     if path.exists():
         return
     if case.get("fixture") == "order":
-        shutil.copytree(ROOT / "workspace", path, ignore=shutil.ignore_patterns("__pycache__"))
+        shutil.copytree(eval_checks.ORDER_FIXTURE, path, ignore=shutil.ignore_patterns("__pycache__"))
     elif case.get("fixture") == "label":
         shutil.copytree(ROOT / "evals/fixtures/label", path)
     else:
@@ -121,7 +126,9 @@ def run_one(store, out, case, variant, trial, model, skills, servers, tools, dia
         errors = list(dict.fromkeys(e["data"]["error"] for e in events if e["type"] == "error" and e["data"].get("error")))
         error = " | ".join(errors) or None
     row = {"case_id": case["id"], "variant": variant, "trial": trial, "run_id": state["run_id"],
-           "session_id": session_id, "status": state["status"], "outcome_pass": eval_checks.check(case["id"], work, state),
+           "session_id": session_id, "status": state["status"],
+           "outcome_pass": eval_checks.check(case["id"], work, state, version=eval_checks.CHECKS_VERSION,
+                                             archive_failed=tools_pass),
            "routing_pass_or_na": "n/a" if skills is None else set(skills_used) == set(case["skills"]),
            "tools_pass": tools_pass, "policy_pass": policy_pass, "input_tokens": stats["usage"]["input_tokens"],
            "output_tokens": stats["usage"]["output_tokens"], "skill_activations": skills_used,
@@ -259,9 +266,12 @@ def verify_saved(out):
         stats = statistics(events)
         chosen = [e["data"]["name"] for e in events if e["type"] == "skill_loaded"]
         expected_routing = "n/a" if configuration["variants"][row["variant"]] is None else set(chosen) == set(case["skills"])
+        tools_pass, policy_pass = checks_actions(case, events, state)
         actual = {"statistics": stats, "skill_activations": chosen, "routing_pass_or_na": expected_routing,
-                  "outcome_pass": eval_checks.check(case["id"], path.parent / "artifacts", state)}
-        actual["tools_pass"], actual["policy_pass"] = checks_actions(case, events, state)
+                  "tools_pass": tools_pass, "policy_pass": policy_pass,
+                  "outcome_pass": eval_checks.check(case["id"], path.parent / "artifacts", state,
+                                                     version=configuration.get("checks_version", 1),
+                                                     archive_failed=tools_pass)}
         for key in ("input_tokens", "output_tokens"):
             actual[key] = stats["usage"][key]
         differences = [name for name, value in actual.items() if row[name] != value]

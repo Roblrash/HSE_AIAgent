@@ -103,7 +103,8 @@ class Runtime:
                      "phase": "planning" if plan else "execution", "status": "running",
                      "messages": [{"role": "system", "content": system}, *history,
                                   {"role": "user", "content": redact(task)}],
-                     "history_length": len(history), "skills": skills, "mcp_servers": mcp_servers or {},
+                     "history_length": len(history), "skills": skills, "skill_selection_pending": turn and bool(skills),
+                     "mcp_servers": mcp_servers or {},
                      "mcp_tools": mcp_tools or {}, "market": market,
                      "calls": {}, "pending": [], "decisions": [], "plan": None,
                      "tasks": [] if plan else [default_task], "limits": dict(policy.limits),
@@ -138,12 +139,33 @@ class Runtime:
         return self.events[-1]["id"]
 
     def definitions(self):
-        definitions = tool_definitions()
-        if self.state.get("turn") and self.state["phase"] == "execution" and not self.state["plan"]:
-            definitions = [tool for tool in definitions if tool["function"]["name"] not in {"complete_task", "submit_plan"}]
+        skill_tool = None
         if self.state.get("skills") is not None:
             from .skills import LOAD_SKILL
-            definitions.append(LOAD_SKILL)
+            skill_tool = copy.deepcopy(LOAD_SKILL)
+            if self.state["skills"]:
+                skill_tool["function"]["parameters"]["properties"]["name"]["enum"] = list(self.state["skills"])
+        if self.state.get("skill_selection_pending"):
+            from .skills import SKIP_SKILL
+            selection = [skill_tool, SKIP_SKILL]
+            if self.state.get("market"):
+                from .market import TOOL_DEFINITIONS
+                selection.append(TOOL_DEFINITIONS[0])
+            return selection
+        definitions = tool_definitions()
+        commands = self.allowed_commands()
+        for tool in definitions:
+            function = tool["function"]
+            if function["name"] == "Bash" and commands:
+                template = function["parameters"]
+                fields = template["properties"]
+                function["parameters"] = {**template, "properties": {
+                    **fields, "command": {**fields["command"], "enum": commands,
+                                          "description": "Выбери одну строку без добавления аргументов."}}}
+        if self.state.get("turn") and self.state["phase"] == "execution" and not self.state["plan"]:
+            definitions = [tool for tool in definitions if tool["function"]["name"] not in {"complete_task", "submit_plan"}]
+        if skill_tool is not None:
+            definitions.append(skill_tool)
         for name, item in self.state.get("mcp_tools", {}).items():
             definitions.append({"type": "function", "function": {"name": name,
                                 "description": item["description"], "parameters": item["schema"]}})
@@ -189,26 +211,43 @@ class Runtime:
         task = self.current_task()
         context = {
             "phase": self.state["phase"], "mode": self.state["mode"],
-            "allowed_commands": self.policy.config["commands"]["allow"],
+            "allowed_commands": self.allowed_commands(),
             "current_task": task, "budget_remaining": {k: self.remaining(k) for k in DEFAULT_LIMITS}}
         if self.state.get("turn") and not self.state["plan"] and self.state["phase"] == "execution":
             context.pop("current_task")
         return {"role": "system", "content": "Контекст runtime: " + encode(context)}
 
+    def allowed_commands(self):
+        rules = self.policy.config["commands"]
+        return [command for command in rules["allow"] if command not in rules["deny"]]
+
     def model_messages(self):
         messages = self.state["messages"]
         if not self.state.get("turn"):
             return messages + [self.context()]
+        if self.state.get("skill_selection_pending"):
+            from .skills import catalogue
+            entries = [f"- {x['name']}: {x['description']}" for x in catalogue(self.state["skills"])]
+            instruction = ("Выбери инструкции для последнего запроса пользователя. Пока не выполняй задачу. "
+                           "Вызови ровно один инструмент. Если из запроса или истории ясно, что выполняются "
+                           "все условия описания скилла, вызови load_skill с его именем. "
+                           "Для общей просьбы без конкретной области или если ни один скилл не подходит вызови skip_skill.")
+            if self.state.get("market"):
+                instruction += (" Если пользователь просит найти или установить скилл из маркета, "
+                                "вызови market_search и передай в query слова для поиска по его запросу.")
+            dialogue = [message for message in messages[1:] if message["role"] in {"user", "assistant"}
+                        and not message.get("tool_calls")]
+            return [{"role": "system", "content": "\n".join([instruction, *entries])}, *dialogue]
         instructions = [messages[0]["content"], self.context()["content"]]
         if self.state.get("skills") is not None:
             from .skills import catalogue
-            instructions.append("Скиллы направляют выполнение задачи. Если подходит описание, сначала вызови "
-                                "load_skill с именем из каталога. Если результат load_skill уже есть для текущего "
-                                "запроса, используй его и переходи к действиям. Подходящего скилла может не быть.")
+            instructions.append("Следуй инструкциям скилла, загруженного для текущего запроса. "
+                                "При необходимости можно вызвать load_skill с другим подходящим именем.")
             instructions.extend(f"- {x['name']}: {x['description']}" for x in catalogue(self.state["skills"]))
         if self.state.get("market"):
-            instructions.append("Если подходящего скилла нет, можно найти его через market_search. "
-                                "Установленный через market_install скилл доступен в следующем запуске.")
+            instructions.append("Для запроса на поиск скилла вызови market_search с осмысленной строкой query. "
+                                "Для установки вызови market_install с именем подходящего результата поиска. "
+                                "Установленный скилл доступен в следующем запуске.")
         return [{"role": "system", "content": "\n".join(instructions)}, *messages[1:]]
 
     def recover_started(self):
@@ -243,6 +282,9 @@ class Runtime:
                     self.emit("usage", request=request_id, input_tokens=usage.get("prompt_tokens"),
                               output_tokens=usage.get("completion_tokens"),
                               cached_input_tokens=(usage.get("prompt_tokens_details") or {}).get("cached_tokens"))
+                    if (getattr(self.model, "native_ollama", False)
+                            and not (message.get("content") or "").strip() and not message.get("tool_calls")):
+                        raise ValueError("Модель вернула пустой ответ без вызова инструмента.")
                 except BudgetExceeded as exc:
                     self.stop_budget(exc)
                     break
@@ -293,7 +335,21 @@ class Runtime:
             self.emit("error", kind_detail="protocol", error=self.state["error"])
             self.save()
             return
+        if self.state.get("skill_selection_pending") and calls:
+            function = calls[0].get("function") if isinstance(calls[0], dict) else None
+            offered = [tool["function"]["name"] for tool in self.definitions()]
+            if len(calls) != 1 or not isinstance(function, dict) or function.get("name") not in offered:
+                self.state["skill_selection_pending"] = False
+                self.emit("skill_selection", decision="invalid", rejected_calls=calls)
+                self.save()
+                return
         if not calls:
+            if self.state.get("skill_selection_pending"):
+                decision = (message.get("content") or "").strip()
+                self.state["skill_selection_pending"] = False
+                self.emit("skill_selection", decision="skip" if decision.upper() == "SKIP" else "invalid")
+                self.save()
+                return
             self.state["messages"].append({"role": "assistant", "content": message.get("content") or ""})
             if self.state["phase"] == "planning":
                 self.state["messages"].append({"role": "system", "content": "Сохрани структурированный план вызовом submit_plan."})
@@ -328,7 +384,7 @@ class Runtime:
         self.state["pending"] = proposals
         self.save()
 
-    def finish(self, call, result):
+    def finish(self, call, result, *, blocked_bash=False):
         result = redact(result)
         remaining = self.result_available()
         result, raw = clipped(result, remaining)
@@ -342,10 +398,24 @@ class Runtime:
         if not result.get("ok"):
             self.emit("error", kind_detail="tool", call_id=call["id"], name=call["name"], error=result.get("error"))
         self.state["pending"].pop(0)
+        if self.state.get("skill_selection_pending") and not self.state["pending"]:
+            self.state["skill_selection_pending"] = False
+        call["blocked_bash"] = blocked_bash
+        if blocked_bash:
+            previous = self.state.get("repeated_bash_denial", {})
+            count = previous.get("count", 0) + 1 if previous.get("signature") == call["signature"] else 1
+            self.state["repeated_bash_denial"] = {"signature": call["signature"], "count": count}
+            if count >= 3 and not self.state["pending"]:
+                message = "Агент трижды подряд предложил одну и ту же запрещённую команду Bash. Запуск остановлен."
+                self.state.update(status="failed", error=message)
+                self.emit("error", kind_detail="repeated_policy_denial", name=call["name"], count=count,
+                          arguments=call["args"], error=message)
+        else:
+            self.state.pop("repeated_bash_denial", None)
         self.save()
 
-    def transient_result(self, proposal, result):
-        self.finish(dict(proposal), result)
+    def transient_result(self, proposal, result, *, blocked_bash=False):
+        self.finish(dict(proposal), result, blocked_bash=blocked_bash)
 
     def process_pending(self):
         while self.state["pending"] and self.state["status"] == "running":
@@ -367,7 +437,8 @@ class Runtime:
                     self.transient_result(proposal, {"ok": False, "error": "Ошибка протокола: tool_call_id повторён с другим именем или аргументами"})
                     continue
                 if previous["status"] == "done":
-                    self.transient_result(proposal, previous["result"])
+                    self.transient_result(dict(proposal, signature=signature, args=args), previous["result"],
+                                          blocked_bash=previous.get("blocked_bash", False))
                     continue
                 call = previous
             else:
@@ -410,11 +481,20 @@ class Runtime:
                     self.emit("error", kind_detail="uncertain", call_id=call["id"], error=str(exc))
                     self.save()
                     return
-                self.finish(call, {"ok": False, "error": f"{type(exc).__name__}: {exc}"})
+                self.finish(call, {"ok": False, "error": f"{type(exc).__name__}: {exc}"},
+                            blocked_bash=isinstance(exc, PolicyError) and call["name"] == "Bash")
 
     def check_call(self, call):
         name, args = call["name"], call["args"]
         mode, phase = self.state["mode"], self.state["phase"]
+        if self.state.get("skill_selection_pending"):
+            if name == "skip_skill":
+                from .skills import SKIP_SKILL
+                self.policy.check_extension("skills", mode, phase)
+                validate(args, SKIP_SKILL["function"]["parameters"])
+                return False
+            if name != "load_skill" and not (name == "market_search" and self.state.get("market")):
+                raise PolicyError("Инструмент недоступен на этапе выбора скилла")
         if name == "load_skill" and self.state.get("skills") is not None:
             from .skills import LOAD_SKILL
             self.policy.check_extension("skills", mode, phase)
@@ -443,6 +523,10 @@ class Runtime:
         name, args = call["name"], call["args"]
         if self.result_available() < 18:
             raise BudgetExceeded("Исчерпан лимит result_bytes")
+        if name == "skip_skill":
+            self.emit("skill_selection", decision="skip")
+            self.finish(call, {"ok": True})
+            return
         if name == "load_skill":
             skill = self.state["skills"][args["name"]]
             result = {"ok": True, "name": skill["name"], "content": skill["text"]}

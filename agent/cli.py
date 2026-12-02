@@ -108,7 +108,8 @@ def build_parser():
             p.add_argument("--port", type=int, default=8765)
             p.add_argument("--open", action="store_true", help="Открыть интерфейс в браузере")
         if command == "eval":
-            p.add_argument("--out", default="eval-results/ab")
+            from .evaluation import SERIES_VERSION
+            p.add_argument("--out", default=f"eval-results/ab-v{SERIES_VERSION}")
         if command == "verify-eval":
             p.add_argument("report_dir")
         if command == "market":

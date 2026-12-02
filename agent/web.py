@@ -37,7 +37,7 @@ def serve(app, port, *, open_browser=False):
         with lock:
             if jobs.get(key, {}).get("status") == "running":
                 raise ValueError("Операция уже выполняется")
-            jobs[key] = {"status": "running", "progress": None, "error": None}
+            jobs[key] = {"id": uuid.uuid4().hex, "status": "running", "progress": None, "error": None}
 
         def progress(message):
             with lock:
@@ -57,8 +57,9 @@ def serve(app, port, *, open_browser=False):
 
     def reports():
         roots = [("local", app.store.directory / "reports"), ("evidence", ROOT / "evidence")]
-        return {f"{kind}:{p.name}": p for kind, parent in roots if parent.is_dir() for p in parent.iterdir()
-                if (p / "summary.json").is_file()}
+        entries = [(f"{kind}:{p.name}", p) for kind, parent in roots if parent.is_dir() for p in parent.iterdir()
+                   if (p / "summary.json").is_file()]
+        return dict(sorted(entries, key=lambda entry: (entry[1] / "summary.json").stat().st_mtime, reverse=True))
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *_):
